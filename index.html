@@ -1,3690 +1,564 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ja">
-
 <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <title>馬券ビューア</title>
-    <style>
-        :root {
-            --paper: #FAF6EC;
-            --paper-edge: #EFE8D6;
-            --ink: #1A1A1A;
-            --ink-soft: #3a3a3a;
-            --ink-faint: #888;
-            --aqua: #7EC8E3;
-            --aqua-deep: #5fb6d6;
-            --aqua-soft: #b6dfee;
-            --wm: rgba(94, 170, 196, 0.22);
-            --bg: #0c0d10;
-            --bg-soft: #15171c;
-            --ticket-ratio: 1.65;
-            /* w / h — landscape JRA ratio */
-        }
-
-        * {
-            box-sizing: border-box;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        html,
-        body {
-            margin: 0;
-            padding: 0;
-        }
-
-        html,
-        body {
-            width: 100%;
-            height: 100dvh;
-            overflow: hidden;
-            background: var(--bg);
-            color: #fff;
-            font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Helvetica Neue", sans-serif;
-            -webkit-font-smoothing: antialiased;
-            text-rendering: geometricPrecision;
-            user-select: none;
-            -webkit-user-select: none;
-        }
-
-        /* ====== APP SHELL ====== */
-        .app {
-            position: fixed;
-            top: var(--topoff);
-            left: 0;
-            right: 0;
-            bottom: 0;
-            display: flex;
-            flex-direction: column;
-            padding-bottom: env(safe-area-inset-bottom);
-        }
-
-        /* ====== HEADER ====== */
-        .hdr {
-            display: flex;
-            align-items: baseline;
-            justify-content: space-between;
-            padding: 10px 16px 6px;
-            color: #cdd2dc;
-        }
-
-        .hdr-date {
-            font-size: 13px;
-            letter-spacing: 0.04em;
-            font-feature-settings: "palt";
-        }
-
-        .hdr-total {
-            display: flex;
-            align-items: baseline;
-            gap: 6px;
-            font-feature-settings: "tnum";
-        }
-
-        .hdr-total .lbl {
-            font-size: 10px;
-            color: #7f8696;
-            letter-spacing: 0.12em;
-        }
-
-        .hdr-total .yen {
-            font-size: 15px;
-            font-weight: 600;
-            color: #e9ecf2;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .hdr-total .yen .unit {
-            font-size: 11px;
-            margin-left: 1px;
-            color: #9aa1b0;
-        }
-
-        /* ====== STAGE ====== */
-        .stage {
-            flex: 1;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .track {
-            position: absolute;
-            inset: 0;
-            display: flex;
-            transition: transform 250ms ease;
-            will-change: transform;
-        }
-
-        /* race slide — vertical column of landscape tickets */
-        .slide {
-            flex: 0 0 100%;
-            height: 100%;
-            padding: 6px 12px 4px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: stretch;
-            gap: 8px;
-            overflow-y: auto;
-            -webkit-overflow-scrolling: touch;
-            scrollbar-width: none;
-        }
-
-        .slide::-webkit-scrollbar {
-            display: none;
-        }
-
-        .slide.tight {
-            justify-content: flex-start;
-            padding-top: 10px;
-        }
-
-        /* race-level meta strip above tickets */
-        .race-meta {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            color: #9aa1b0;
-            font-size: 11px;
-            padding: 0 2px 4px;
-            font-feature-settings: "tnum";
-            flex: 0 0 auto;
-        }
-
-        .race-meta .left {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .race-meta .right {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .race-meta .race-tag {
-            color: #cdd2dc;
-            font-weight: 700;
-            font-size: 11px;
-            letter-spacing: 0.06em;
-        }
-
-        .race-meta .post {
-            color: #cdd2dc;
-            font-weight: 600;
-        }
-
-        .race-meta .course {
-            color: #7f8696;
-        }
-
-        /* ====== TICKET ====== */
-        .ticket {
-            position: relative;
-            width: 100%;
-            aspect-ratio: var(--ticket-ratio) / 1;
-            flex: 0 0 auto;
-            background: var(--paper);
-            color: var(--ink);
-            border-radius: 3px;
-            box-shadow:
-                0 1px 0 rgba(255, 255, 255, 0.04),
-                0 8px 16px -6px rgba(0, 0, 0, 0.55),
-                0 18px 36px -12px rgba(0, 0, 0, 0.55);
-            overflow: hidden;
-            display: grid;
-            grid-template-columns: 108px 60px 1fr;
-            grid-template-rows: 1fr;
-            font-feature-settings: "palt";
-        }
-
-        /* paper grain — horizontal stripes (like thermal-printed JRA ticket) */
-        .ticket::before {
-            content: "";
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-            background:
-                radial-gradient(800px 400px at 30% -10%, rgba(0, 0, 0, 0.035), transparent 60%),
-                repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.022) 0 1px, transparent 1px 2px),
-                repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.008) 0 1px, transparent 1px 5px);
-            mix-blend-mode: multiply;
-            opacity: var(--grain, 1);
-            z-index: 1;
-        }
-
-        /* outer paper edge */
-        .ticket::after {
-            content: "";
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
-            border-radius: 3px;
-            z-index: 3;
-        }
-
-        /* watermark layer */
-        .wm {
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-            overflow: hidden;
-            opacity: var(--wm-opacity, 1);
-            z-index: 1;
-        }
-
-        .wm svg {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-        }
-
-        /* ====== LEFT COLUMN ====== */
-        .t-col-left {
-            position: relative;
-            z-index: 2;
-            padding: 8px 6px 8px 10px;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            min-width: 0;
-        }
-
-        .t-yymd {
-            font-size: 10px;
-            color: #000;
-            letter-spacing: 0.02em;
-            font-feature-settings: "tnum";
-            line-height: 1.1;
-        }
-
-        .t-venue-block {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-
-        .t-venue {
-            font-size: 26px;
-            font-weight: 900;
-            line-height: 1;
-            letter-spacing: 0;
-            color: #000;
-            display: inline-flex;
-            align-items: baseline;
-            gap: 2px;
-            font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
-        }
-
-        .t-venue-dow {
-            font-size: 11px;
-            font-weight: 700;
-            color: #000;
-        }
-
-        .t-race {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-        }
-
-        .t-race-badge {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 32px;
-            height: 26px;
-            padding: 0 6px;
-            background: #000;
-            color: #fff;
-            border-radius: 1px;
-            font-size: 18px;
-            font-weight: 900;
-            font-feature-settings: "tnum";
-            line-height: 1;
-        }
-
-        .t-race-suffix {
-            font-size: 12px;
-            font-weight: 700;
-            color: #000;
-            letter-spacing: 0.02em;
-        }
-
-        .t-left-bottom {
-            margin-top: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-            color: #000;
-            font-size: 10px;
-            line-height: 1.25;
-        }
-
-        .t-left-bottom .post-time {
-            font-weight: 800;
-            font-size: 11px;
-            font-feature-settings: "tnum";
-        }
-
-        .t-left-bottom .course {
-            color: #3a3a3a;
-        }
-
-        .t-left-bottom .status {
-            margin-top: 2px;
-        }
-
-        /* ====== BAND (center vertical) ====== */
-        .band {
-            position: relative;
-            z-index: 2;
-            align-self: stretch;
-            margin: 8px 0 8px;
-            background: var(--aqua);
-            background-image:
-                repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0 1px, transparent 1px 5px),
-                linear-gradient(180deg, var(--aqua-soft) 0%, var(--aqua) 14%, var(--aqua) 86%, var(--aqua-soft) 100%);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: space-between;
-            padding: 6px 0;
-            box-shadow: inset 0 0 0 1.4px #000;
-        }
-
-        .band-en {
-            font-family: "Helvetica Neue", "Arial Narrow", sans-serif;
-            font-size: 8px;
-            font-weight: 700;
-            letter-spacing: 0.12em;
-            color: #000;
-            text-align: center;
-            line-height: 1;
-            background: #fff;
-            padding: 3px 4px 2px;
-        }
-
-        .band-kanji-wrap {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: space-around;
-            color: #000;
-            padding: 6px 0;
-            width: 100%;
-        }
-
-        .band-kanji {
-            font-weight: 900;
-            line-height: 1;
-            color: #000;
-            font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: space-around;
-            height: 100%;
-            font-size: 28px;
-        }
-
-        .band-kanji span {
-            display: block;
-            line-height: 1;
-        }
-
-        .band-kanji.stack-3 {
-            font-size: 19px;
-        }
-
-        /* ====== RIGHT COLUMN ====== */
-        .t-col-right {
-            position: relative;
-            z-index: 2;
-            padding: 8px 10px 6px 10px;
-            display: flex;
-            flex-direction: column;
-            min-width: 0;
-        }
-
-        /* BOX tag at top-right area */
-        .box-banner {
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: 6px;
-            margin-bottom: 2px;
-        }
-
-        .box-tag-big {
-            display: inline-flex;
-            align-items: center;
-            border: 1.6px solid #000;
-            padding: 2px 10px 3px 8px;
-            font-size: 14px;
-            font-weight: 900;
-            color: #000;
-            letter-spacing: 0.04em;
-            border-radius: 2px;
-            background: transparent;
-        }
-
-        .box-tag-small {
-            font-family: "Helvetica Neue", "Arial Narrow", sans-serif;
-            font-size: 10px;
-            font-weight: 800;
-            color: #000;
-            letter-spacing: 0.1em;
-        }
-
-        /* entries area (flex grows; footer at bottom) */
-        .entries {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            gap: 6px;
-            min-width: 0;
-        }
-
-        /* TANSHO entry: umaban + horse name + amount */
-        .entry {
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-        }
-
-        .entry-name-row {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            min-width: 0;
-        }
-
-        .entry-amount-row {
-            display: flex;
-            justify-content: flex-end;
-            align-items: baseline;
-        }
-
-        .umaban {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 30px;
-            height: 26px;
-            border: 1.6px solid #000;
-            background: transparent;
-            font-size: 18px;
-            font-weight: 900;
-            font-feature-settings: "tnum";
-            line-height: 1;
-            border-radius: 1px;
-            flex: 0 0 auto;
-        }
-
-        .horse-name {
-            font-size: 15px;
-            font-weight: 700;
-            color: #000;
-            letter-spacing: 0.005em;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            min-width: 0;
-            font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
-        }
-
-        .amount {
-            display: inline-flex;
-            align-items: baseline;
-            gap: 3px;
-            font-family: "Hiragino Kaku Gothic ProN", "Helvetica Neue", sans-serif;
-            color: #000;
-            font-feature-settings: "tnum";
-            white-space: nowrap;
-        }
-
-        .amount .stars {
-            color: #000;
-            font-size: 11px;
-            letter-spacing: 0.02em;
-            opacity: 0.85;
-        }
-
-        .amount .num {
-            font-size: 19px;
-            line-height: 1;
-            font-variant-numeric: tabular-nums;
-            font-weight: 600;
-        }
-
-        .amount .yen-mark {
-            display: inline-block;
-            font-size: 9px;
-            border: 1.4px solid #000;
-            padding: 1px 3px 1px;
-            margin-left: 3px;
-            border-radius: 1px;
-            font-weight: 700;
-        }
-
-        /* BOX entries — numbers row + stars row */
-        .combo-numbers {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px 6px;
-            align-items: center;
-            margin-bottom: 2px;
-        }
-
-        .combo-numbers .umaban {
-            width: 28px;
-            height: 24px;
-            font-size: 16px;
-        }
-
-        .combo-numbers .stargap {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 28px;
-            height: 24px;
-            font-size: 14px;
-            color: #000;
-            opacity: 0.7;
-        }
-
-        .combo-horses {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 2px 8px;
-            font-size: 9.5px;
-            color: #3a3a3a;
-            margin-bottom: 4px;
-        }
-
-        .combo-horses .it {
-            display: inline-flex;
-            gap: 2px;
-            align-items: baseline;
-            white-space: nowrap;
-        }
-
-        .combo-horses .it b {
-            color: #000;
-            font-weight: 800;
-            font-feature-settings: "tnum";
-        }
-
-        .combo-meta {
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-            font-size: 10px;
-            color: #000;
-        }
-
-        .combo-meta .row {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-            gap: 8px;
-        }
-
-        .combo-meta .k {
-            color: #3a3a3a;
-            letter-spacing: 0.04em;
-        }
-
-        .combo-meta .v {
-            color: #000;
-            font-weight: 800;
-            font-feature-settings: "tnum";
-        }
-
-        .combo-meta .v .stars {
-            font-size: 10px;
-            opacity: 0.7;
-            margin-right: 2px;
-        }
-
-        .combo-meta .v .num {
-            font-size: 14px;
-            font-weight: 700;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .combo-meta .v .yen-mark {
-            display: inline-block;
-            font-size: 8px;
-            border: 1.2px solid #000;
-            padding: 0px 2px;
-            margin-left: 2px;
-            border-radius: 1px;
-            font-weight: 700;
-        }
-
-        /* ====== TICKET FOOTER (per-ticket totals) ====== */
-        .t-foot {
-            margin-top: 6px;
-            padding-top: 5px;
-            border-top: 1px dashed rgba(0, 0, 0, 0.22);
-            display: flex;
-            align-items: baseline;
-            justify-content: space-between;
-            gap: 6px;
-            color: #000;
-            font-size: 10px;
-        }
-
-        .t-foot .lbl {
-            font-size: 11px;
-            font-weight: 800;
-            letter-spacing: 0.14em;
-        }
-
-        .t-foot .total {
-            display: inline-flex;
-            align-items: baseline;
-            gap: 3px;
-        }
-
-        .t-foot .total .stars {
-            font-size: 11px;
-            color: #000;
-            opacity: 0.65;
-            letter-spacing: 0.04em;
-        }
-
-        .t-foot .total .num {
-            font-size: 15px;
-            font-weight: 800;
-            font-feature-settings: "tnum";
-        }
-
-        .t-foot .total .unit {
-            font-size: 9px;
-            margin-left: 1px;
-            font-weight: 700;
-        }
-
-        /* status chip */
-        .chip-upcoming {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            padding: 1px 4px;
-            border-radius: 1px;
-            background: #000;
-            color: var(--aqua);
-            font-size: 8px;
-            letter-spacing: 0.12em;
-            font-weight: 800;
-        }
-
-        .chip-finished {
-            background: #777;
-            color: #fff;
-        }
-
-        .chip-live {
-            background: #000;
-            color: #fff;
-        }
-
-        .chip-live::before {
-            content: "";
-            display: inline-block;
-            width: 4px;
-            height: 4px;
-            border-radius: 50%;
-            background: var(--aqua);
-            margin-right: 3px;
-            box-shadow: 0 0 4px var(--aqua);
-        }
-
-        /* ====== NAV DOTS ====== */
-        .nav {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 8px;
-            padding: 8px 16px 12px;
-            flex: 0 0 auto;
-        }
-
-        .nav .dot {
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background: #3a3f4a;
-            transition: transform 200ms ease, background 200ms ease, width 200ms ease;
-            cursor: pointer;
-        }
-
-        .nav .dot.on {
-            background: var(--aqua);
-            width: 22px;
-            border-radius: 4px;
-        }
-
-        .nav .dot.past {
-            background: #2a2d34;
-            opacity: 0.55;
-        }
-
-        /* ====== EMPTY ====== */
-        .empty {
-            position: absolute;
-            inset: 0;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            color: #9aa1b0;
-            gap: 14px;
-            text-align: center;
-            padding: 0 30px;
-        }
-
-        .empty .ic {
-            width: 64px;
-            height: 64px;
-            border-radius: 50%;
-            border: 1.5px dashed #3a3f4a;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #5a6172;
-            font-size: 24px;
-        }
-
-        .empty .ti {
-            font-size: 16px;
-            color: #cdd2dc;
-        }
-
-        .empty .sub {
-            font-size: 12px;
-            color: #7f8696;
-            letter-spacing: 0.04em;
-        }
-
-        /* ====== TIME PILL ====== */
-        .clock {
-            position: absolute;
-            left: 50%;
-            bottom: calc(env(safe-area-inset-bottom) + 44px);
-            transform: translateX(-50%);
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            padding: 5px 10px;
-            border-radius: 999px;
-            background: rgba(20, 22, 28, 0.78);
-            backdrop-filter: blur(6px);
-            -webkit-backdrop-filter: blur(6px);
-            color: #cdd2dc;
-            font-size: 11px;
-            font-feature-settings: "tnum";
-            border: 1px solid rgba(255, 255, 255, 0.06);
-            pointer-events: none;
-            opacity: 0;
-            transition: opacity 200ms ease;
-        }
-
-        .clock.show {
-            opacity: 1;
-        }
-
-        .clock .dotlive {
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: #7EC8E3;
-            box-shadow: 0 0 8px #7EC8E3;
-            animation: pulse 1.6s infinite;
-        }
-
-        @keyframes pulse {
-
-            0%,
-            100% {
-                opacity: 0.4;
-            }
-
-            50% {
-                opacity: 1;
-            }
-        }
-
-        /* ===== TWEAKS PANEL ===== */
-        .tw-fab {
-            position: fixed;
-            right: 14px;
-            bottom: calc(env(safe-area-inset-bottom) + 14px);
-            width: 38px;
-            height: 38px;
-            border-radius: 50%;
-            background: #1c1f26;
-            border: 1px solid #2a2e38;
-            color: #cdd2dc;
-            display: none;
-            align-items: center;
-            justify-content: center;
-            z-index: 50;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-        }
-
-        .tw-fab.on {
-            display: flex;
-        }
-
-        .tw-fab svg {
-            width: 18px;
-            height: 18px;
-        }
-
-        .tw {
-            position: fixed;
-            right: 10px;
-            bottom: calc(env(safe-area-inset-bottom) + 60px);
-            width: 260px;
-            background: #15171c;
-            border: 1px solid #262932;
-            border-radius: 12px;
-            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-            color: #cdd2dc;
-            font-size: 12px;
-            padding: 12px;
-            z-index: 60;
-            display: none;
-        }
-
-        .tw.show {
-            display: block;
-        }
-
-        .tw h3 {
-            margin: 0 0 8px;
-            font-size: 11px;
-            letter-spacing: 0.18em;
-            color: #8d94a3;
-            font-weight: 700;
-        }
-
-        .tw .grp {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            margin-bottom: 10px;
-        }
-
-        .tw .row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-        }
-
-        .tw label {
-            color: #aab0bc;
-            font-size: 11px;
-        }
-
-        .tw .seg {
-            display: flex;
-            background: #0e1014;
-            border: 1px solid #262932;
-            border-radius: 8px;
-            overflow: hidden;
-        }
-
-        .tw .seg button {
-            flex: 1;
-            appearance: none;
-            border: none;
-            background: transparent;
-            color: #9aa1b0;
-            padding: 6px 8px;
-            font-size: 11px;
-            cursor: pointer;
-        }
-
-        .tw .seg button.on {
-            background: #22262f;
-            color: #fff;
-        }
-
-        .tw input[type=range] {
-            width: 100%;
-            accent-color: var(--aqua);
-        }
-
-        .tw .close {
-            position: absolute;
-            top: 6px;
-            right: 6px;
-            background: transparent;
-            border: none;
-            color: #7f8696;
-            font-size: 14px;
-            cursor: pointer;
-        }
-
-        .tw select {
-            background: #0e1014;
-            color: #cdd2dc;
-            border: 1px solid #262932;
-            border-radius: 6px;
-            padding: 4px 6px;
-            font-size: 11px;
-        }
-
-        .tw .ttl-app {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            border-top: 1px solid #22262f;
-            padding-top: 8px;
-            margin-top: 4px;
-        }
-        /* ===================== 上位タブ & 画面切替 ===================== */
-        :root {
-            --tabbar-h: 46px;
-            --topoff: calc(var(--tabbar-h) + env(safe-area-inset-top));
-            --pred-panel: #15171c;
-            --pred-panel2: #1b1e25;
-            --pred-line: #262a33;
-            --pred-text: #e7e9ee;
-            --pred-dim: #9aa1b0;
-            --pharaoh: #7EC8E3;
-            --yoshi: #E7B264;
-            --shiraberu: #B79BFF;
-            --shiraberu-line: #3a3060;
-            --yoshi-line: #4a3a1c;
-            --bet-match: #4ade80;
-            --live-odds: #7CE7C4;
-            /* JRAリアルタイム単勝オッズ */
-            /* シラベタとKEIBAビューアで一致した買い目 */
-            --mymark: #FF6FA5;
-            /* 手入力印（Tatsuo / 複勝専門店） */
-            --mymark-line: #5a2a44;
-            /* 手入力列の区切り線 */
-            --uw: 40px;
-            /* 馬番列の幅（馬名列の left もこの値に合わせる） */
-        }
-
-        .tabbar {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            z-index: 40;
-            height: var(--topoff);
-            padding-top: env(safe-area-inset-top);
-            display: flex;
-            background: #0f1116;
-            border-bottom: 1px solid var(--pred-line);
-        }
-
-        .tabbar button {
-            flex: 1;
-            appearance: none;
-            -webkit-appearance: none;
-            background: transparent;
-            border: 0;
-            height: 100%;
-            color: var(--pred-dim);
-            font-family: inherit;
-            font-size: 14px;
-            font-weight: 600;
-            letter-spacing: 0.06em;
-            position: relative;
-        }
-
-        .tabbar button.on {
-            color: #fff;
-        }
-
-        .tabbar button.on::after {
-            content: '';
-            position: absolute;
-            left: 50%;
-            bottom: 0;
-            transform: translateX(-50%);
-            width: 56%;
-            height: 3px;
-            border-radius: 3px 3px 0 0;
-            background: var(--aqua);
-        }
-
-        .is-hidden {
-            display: none !important;
-        }
-
-        /* ===================== 予測データ画面 ===================== */
-        #screenPredictions {
-            position: fixed;
-            top: var(--topoff);
-            left: 0;
-            right: 0;
-            bottom: 0;
-            display: flex;
-            flex-direction: column;
-            padding-bottom: env(safe-area-inset-bottom);
-            background: var(--bg);
-            color: var(--pred-text);
-        }
-
-        .pred-head {
-            flex: 0 0 auto;
-            background: #0f1116;
-            border-bottom: 1px solid var(--pred-line);
-        }
-
-        .chip-row {
-            display: flex;
-            gap: 6px;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-            scrollbar-width: none;
-            padding: 7px 10px;
-        }
-
-        .chip-row::-webkit-scrollbar {
-            display: none;
-        }
-
-        .pred-venues {
-            border-bottom: 1px solid #1b1e25;
-        }
-
-        .pred-venue-row {
-            display: flex;
-            align-items: center;
-            border-bottom: 1px solid #1b1e25;
-        }
-
-        .pred-venue-row .pred-venues {
-            flex: 1 1 auto;
-            min-width: 0;
-            border-bottom: 0;
-        }
-
-        .race-nav {
-            flex: 0 0 auto;
-            display: flex;
-            gap: 6px;
-            padding: 0 10px 0 6px;
-        }
-
-        .rnav-btn {
-            appearance: none;
-            -webkit-appearance: none;
-            font-family: inherit;
-            white-space: nowrap;
-            background: var(--pred-panel2);
-            color: var(--pred-text);
-            border: 1px solid var(--pred-line);
-            border-radius: 6px;
-            padding: 5px 9px;
-            font-size: 11.5px;
-            font-weight: 600;
-        }
-
-        .rnav-btn:disabled {
-            opacity: 0.4;
-        }
-
-        .pred-races {
-            padding: 6px 10px;
-        }
-
-        .chip {
-            flex: 0 0 auto;
-            appearance: none;
-            -webkit-appearance: none;
-            font-family: inherit;
-            white-space: nowrap;
-            background: var(--pred-panel);
-            color: var(--pred-dim);
-            border: 1px solid var(--pred-line);
-            border-radius: 999px;
-            padding: 5px 12px;
-            font-size: 13px;
-            font-weight: 600;
-        }
-
-        .pred-races .chip {
-            padding: 4px 11px;
-            font-size: 12px;
-        }
-
-        .chip.on {
-            background: var(--aqua);
-            color: #06222e;
-            border-color: var(--aqua);
-        }
-
-        .pred-meta {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-            padding: 5px 12px 3px;
-            font-size: 11.5px;
-            color: var(--pred-dim);
-        }
-
-        .pred-meta .rno {
-            color: #fff;
-            font-weight: 700;
-            font-size: 13px;
-        }
-
-        .pred-meta .iruka-na {
-            color: #caa05f;
-        }
-
-        .pred-meta .sb-na {
-            color: var(--shiraberu);
-        }
-
-        /* 発走時刻メタの出所バッジ（screener 欠落時の劣化を見えるようにする） */
-        .pred-meta .meta-na {
-            color: #E0685F;
-            font-weight: 700;
-        }
-
-        .pred-meta .meta-alt {
-            color: #8FA6BB;
-        }
-
-        /* 「長距離は騎手、短距離は騎手の差が小さい」（予想家に共通する原則）の目安 */
-        .pred-meta .jr-wt {
-            color: #b8a77e;
-        }
-
-        .pred-sorts {
-            display: flex;
-            gap: 6px;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-            scrollbar-width: none;
-            padding: 4px 10px 8px;
-        }
-
-        .pred-sorts::-webkit-scrollbar {
-            display: none;
-        }
-
-        .sortbtn {
-            flex: 0 0 auto;
-            appearance: none;
-            -webkit-appearance: none;
-            font-family: inherit;
-            white-space: nowrap;
-            background: var(--pred-panel2);
-            color: var(--pred-dim);
-            border: 1px solid var(--pred-line);
-            border-radius: 6px;
-            padding: 4px 9px;
-            font-size: 11.5px;
-            font-weight: 600;
-        }
-
-        .sortbtn.on {
-            color: #fff;
-            border-color: var(--aqua);
-            background: #163240;
-        }
-
-        .sortbtn .ar {
-            font-size: 9px;
-            margin-left: 2px;
-        }
-
-        .pred-body {
-            flex: 1 1 auto;
-            overflow: auto;
-            -webkit-overflow-scrolling: touch;
-            position: relative;
-        }
-
-        table.pred-table {
-            border-collapse: separate;
-            border-spacing: 0;
-            width: max-content;
-            min-width: 100%;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .pred-table th,
-        .pred-table td {
-            border-bottom: 1px solid var(--pred-line);
-            padding: 0 6px;
-            height: 38px;
-            font-size: 12px;
-            white-space: nowrap;
-            text-align: center;
-            background: var(--bg);
-        }
-
-        .pred-table thead th {
-            position: sticky;
-            top: 0;
-            z-index: 3;
-            height: 30px;
-            background: #12141a;
-            color: var(--pred-dim);
-            font-size: 10.5px;
-            font-weight: 600;
-        }
-
-        .pred-table .col-uma {
-            position: sticky;
-            left: 0;
-            z-index: 2;
-            width: var(--uw);
-            min-width: var(--uw);
-            padding: 0 4px;
-        }
-
-        .pred-table .col-name {
-            position: sticky;
-            left: var(--uw);
-            z-index: 2;
-            width: 104px;
-            min-width: 104px;
-            max-width: 104px;
-            text-align: left;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .pred-table thead .col-uma,
-        .pred-table thead .col-name {
-            z-index: 5;
-        }
-
-        .pred-table tbody .col-uma,
-        .pred-table tbody .col-name {
-            background: #0f1116;
-        }
-
-        .pred-table tbody tr:nth-child(even) td {
-            background: #101218;
-        }
-
-        .pred-table tbody tr:nth-child(even) .col-uma,
-        .pred-table tbody tr:nth-child(even) .col-name {
-            background: #131620;
-        }
-
-        .col-name::after {
-            content: '';
-            position: absolute;
-            top: 0;
-            right: 0;
-            bottom: 0;
-            width: 7px;
-            box-shadow: inset -7px 0 7px -7px rgba(0, 0, 0, 0.75);
-            pointer-events: none;
-        }
-
-        .uma-badge {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 22px;
-            height: 20px;
-            padding: 0 4px;
-            border-radius: 4px;
-            background: #2a2e38;
-            color: #fff;
-            font-size: 12px;
-            font-weight: 700;
-        }
-
-        .hname {
-            display: block;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            font-size: 11.5px;
-            color: #fff;
-        }
-
-        .jockey {
-            color: var(--pred-dim);
-            font-size: 11.5px;
-        }
-
-        /* ===== 騎手ランク列（騎手評価分析を、このレースの条件で集計し直した S〜E） =====
-           色は印（◎◯▲△✕）にそろえる＝「S≒◎」と読める。点線枠＝予想家1人だけの評価（低信頼）。
-           ▴▾＝条件を見ない基本ランクから上下、替＝JRAの出走表で乗り替わり。タップで根拠（#jrSheet） */
-        .pred-table .jr-col {
-            width: 32px;
-            min-width: 32px;
-            padding: 0 2px;
-            cursor: pointer;
-        }
-
-        .pred-table thead th.jr-col {
-            font-size: 9.5px;
-            line-height: 1.1;
-            cursor: default;
-        }
-
-        .jr {
-            position: relative;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 20px;
-            height: 20px;
-            border-radius: 4px;
-            box-sizing: border-box;
-            font-size: 12px;
-            font-weight: 800;
-            line-height: 1;
-        }
-
-        .jr-S { background: #ff5a5f; color: #fff; }
-        .jr-A { background: #ffa94d; color: #2a1606; }
-        .jr-B { color: #4da8ff; border: 1px solid #4da8ff; }
-        .jr-C { color: #9aa1b0; }
-        .jr-D { color: #71757f; }
-        .jr-E { color: #71757f; text-decoration: line-through; }
-
-        .jr.low {
-            background: transparent;
-            border: 1px dashed currentColor;
-            opacity: 0.8;
-        }
-
-        .jr-S.low { color: #ff5a5f; }
-        .jr-A.low { color: #ffa94d; }
-
-        .jr .adj {
-            position: absolute;
-            top: -5px;
-            right: -6px;
-            font-size: 8px;
-            font-style: normal;
-            text-decoration: none;
-        }
-
-        .jr .adj.up { color: #66d39a; }
-        .jr .adj.down { color: #E0685F; }
-
-        .jr .swap {
-            position: absolute;
-            bottom: -6px;
-            left: -7px;
-            font-size: 7.5px;
-            font-style: normal;
-            font-weight: 700;
-            color: #FFCF4D;
-            text-decoration: none;
-        }
-
-        .jr-none {
-            color: #555;
-            font-size: 11px;
-        }
-
-        body.hide-jr .jr-col {
-            display: none;
-        }
-
-        .bar-cell {
-            width: 90px;
-            min-width: 90px;
-        }
-
-        .bar-wrap {
-            position: relative;
-            height: 16px;
-            background: #20242c;
-            border-radius: 3px;
-            overflow: hidden;
-        }
-
-        .bar-fill {
-            position: absolute;
-            left: 0;
-            top: 0;
-            bottom: 0;
-            border-radius: 3px;
-        }
-
-        .bar-fill.ph {
-            background: linear-gradient(90deg, #3f7f99, var(--pharaoh));
-        }
-
-        .bar-fill.yo {
-            background: linear-gradient(90deg, #9c6f34, var(--yoshi));
-        }
-
-        .bar-val {
-            position: absolute;
-            right: 4px;
-            top: 50%;
-            transform: translateY(-50%);
-            font-size: 10px;
-            font-weight: 600;
-            color: #fff;
-            text-shadow: 0 0 3px rgba(0, 0, 0, 0.85);
-        }
-
-        .bar-na {
-            color: #555;
-            font-size: 11px;
-        }
-
-        .ev-good {
-            color: #66d39a;
-            font-weight: 700;
-        }
-
-        .mk {
-            font-size: 14px;
-            font-weight: 700;
-        }
-
-        .mk-none {
-            color: #44474f;
-        }
-
-        /* シラベタは ○(U+25CB) / ×(U+00D7)、馬柱は ◯(U+25EF) / ✕(U+2715) を使う。
-           字形が小さい前者を拡大して、列をまたいでも印の重みが揃って見えるようにする。 */
-        .mk.mk-sm {
-            font-size: 18px;
-            line-height: 1;
-        }
-
-        .iruka-star {
-            color: #FFCF4D;
-            font-size: 13px;
-        }
-
-        /* ===== シラベタ: 注目馬 / 勝偏 / 各印 列 ===== */
-        .chumoku-mark {
-            color: var(--shiraberu);
-            font-size: 12px;
-            text-shadow: 0 0 6px rgba(183, 155, 255, 0.45);
-        }
-
-        /* シラベタ由来の列は左に区切り線＋ヘッダを紫系に */
-        .pred-table .sb-sep {
-            border-left: 2px solid var(--shiraberu-line);
-        }
-
-        .pred-table thead .sb-head {
-            color: var(--shiraberu);
-        }
-
-        .sb-hen {
-            font-size: 12px;
-            font-weight: 700;
-            color: #6b6f78;
-        }
-
-        .sb-hen.h3 {
-            color: #9aa1b0;
-        }
-
-        .sb-hen.h2 {
-            color: #e7e9ee;
-        }
-
-        .sb-hen.h1 {
-            color: var(--shiraberu);
-        }
-
-        .sb-col {
-            width: 34px;
-            min-width: 34px;
-        }
-
-        /* ===== 手入力列: T(Tatsuo) / 複(複勝専門店) =====
-           取得データではなくユーザーがタップで入れる印。表示専用の列と混同されないよう、
-           既存パレットに無いローズを使い、薄い帯と区切り線でブロックとして括る。 */
-        .pred-table .my-col {
-            width: 38px;
-            min-width: 38px;
-            padding: 0;
-            /* セル全面をタップ対象にする（38×38px） */
-        }
-
-        .pred-table td.my-col {
-            cursor: pointer;
-            touch-action: manipulation;
-        }
-
-        .pred-table thead th.my-head {
-            color: var(--mymark);
-            background: #1a141a;
-        }
-
-        .pred-table tbody td.my-col {
-            background: #161016;
-        }
-
-        .pred-table tbody tr:nth-child(even) td.my-col {
-            background: #1a1319;
-        }
-
-        /* ブロックの左端は「見えている方の先頭列」に、右端は勝馬率の左に引く。
-           :not() を2本並べているのは「T か 複のどちらかが見えているとき」の意味。
-           両方非表示なら勝馬率の左線も消え、追加前と同じ見た目に戻る。 */
-        .pred-table .my-c-t {
-            border-left: 2px solid var(--mymark-line);
-        }
-
-        body.hide-my-t .pred-table .my-c-f {
-            border-left: 2px solid var(--mymark-line);
-        }
-
-        body:not(.hide-my-t) .pred-table .col-ph,
-        body:not(.hide-my-f) .pred-table .col-ph {
-            border-left: 2px solid var(--mymark-line);
-        }
-
-        /* 表示/非表示は body のクラスだけで切り替える（表を組み直さない＝印もスクロール位置も保つ） */
-        body.hide-my-t .my-c-t {
-            display: none;
-        }
-
-        body.hide-my-f .my-c-f {
-            display: none;
-        }
-
-        .my-mk {
-            display: block;
-            line-height: 38px;
-            font-size: 15px;
-            font-weight: 800;
-            color: var(--mymark);
-            text-shadow: 0 0 7px rgba(255, 111, 165, 0.5);
-        }
-
-        .my-mk.off {
-            color: #4d3f47;
-            font-size: 12px;
-            font-weight: 600;
-            text-shadow: none;
-        }
-
-        /* 全体に -webkit-tap-highlight-color:transparent が効いているので押下感は自前で出す */
-        td.my-col.flash {
-            animation: myflash 0.22s ease-out;
-        }
-
-        @keyframes myflash {
-            0% {
-                box-shadow: inset 0 0 0 99px rgba(255, 111, 165, 0.25);
-            }
-
-            100% {
-                box-shadow: inset 0 0 0 99px rgba(255, 111, 165, 0);
-            }
-        }
-
-        /* ===== シラベタ: 推奨買い目パネル（表の直下・横スクロールしても左端に固定） ===== */
-        .pred-scroll-inner {
-            width: max-content;
-            min-width: 100%;
-        }
-
-        /* 表は max-content 幅で横スクロールするため、買い目パネルだけ左端に貼り付ける。
-           幅は #predBody の可視幅を JS (syncBetsWidth) がインラインで与える。 */
-        .sb-bets-anchor {
-            position: sticky;
-            left: 0;
-        }
-
-        .sb-bets {
-            /* パネルは2枚（シラベタ／KEIBAビューア）縦に並ぶ。下端の余白は最後の1枚だけが持つ */
-            margin: 10px 10px 0;
-            border: 1px solid var(--shiraberu-line);
-            border-radius: 9px;
-            background: linear-gradient(180deg, #1a1726, #15171c 60%);
-            padding: 9px 10px 10px;
-        }
-
-        .sb-bets-anchor:last-child .sb-bets {
-            margin-bottom: calc(env(safe-area-inset-bottom) + 14px);
-        }
-
-        .sb-bets-hd {
-            display: flex;
-            align-items: baseline;
-            gap: 7px;
-            margin-bottom: 8px;
-            font-size: 11.5px;
-            font-weight: 700;
-            letter-spacing: 0.04em;
-            color: var(--shiraberu);
-        }
-
-        .sb-bets-hd .sub {
-            color: var(--pred-dim);
-            font-weight: 600;
-            font-size: 10.5px;
-            letter-spacing: 0;
-        }
-
-        .sb-bet-row {
-            display: flex;
-            align-items: flex-start;
-            gap: 8px;
-            padding: 5px 0;
-            border-top: 1px solid #23202f;
-        }
-
-        .sb-bet-row:first-of-type {
-            border-top: 0;
-        }
-
-        .sb-kenshu {
-            flex: 0 0 auto;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 42px;
-            height: 21px;
-            margin-top: 1px;
-            padding: 0 6px;
-            border-radius: 4px;
-            font-size: 11px;
-            font-weight: 700;
-            color: #0f1116;
-            background: #9aa1b0;
-        }
-
-        .sb-kenshu.k-tan {
-            background: #FF8F6B;
-        }
-
-        .sb-kenshu.k-fuku {
-            background: #66d39a;
-        }
-
-        .sb-kenshu.k-umaren {
-            background: var(--pharaoh);
-        }
-
-        .sb-kenshu.k-wide {
-            background: var(--yoshi);
-        }
-
-        .sb-kenshu.k-tri {
-            background: var(--shiraberu);
-        }
-
-        .sb-picks {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 5px;
-        }
-
-        .sb-pick {
-            display: inline-flex;
-            align-items: center;
-            gap: 3px;
-            padding: 2px 6px;
-            border: 1px solid #2f2b40;
-            border-radius: 5px;
-            background: #101218;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .sb-pick .n {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 18px;
-            height: 17px;
-            padding: 0 3px;
-            border-radius: 3px;
-            background: #2a2e38;
-            color: #fff;
-            font-size: 11.5px;
-            font-weight: 700;
-            font-style: normal;
-        }
-
-        .sb-pick .sep {
-            color: #5c6070;
-            font-size: 10px;
-            font-style: normal;
-        }
-
-        .sb-pick .raw {
-            color: #e7e9ee;
-            font-size: 11.5px;
-            font-weight: 600;
-        }
-
-        .sb-bets-none {
-            color: #6b6f78;
-            font-size: 11.5px;
-            padding: 2px 0 1px;
-        }
-
-        /* ===== JRA リアルタイム単勝オッズ（「現オ」列） =====
-           供給元は Cloudflare Worker(D1)。前日値の「単オ」との差を ↑↓ で示す。 */
-        .live-od {
-            font-variant-numeric: tabular-nums;
-            white-space: nowrap;
-        }
-
-        .live-od .v {
-            font-weight: 700;
-            color: var(--live-odds);
-        }
-
-        .live-od .d {
-            margin-left: 2px;
-            font-size: 9.5px;
-            font-weight: 700;
-        }
-
-        /* オッズ下降＝支持が集まっている / 上昇＝人気を落としている */
-        .live-od.down .d {
-            color: #ff6b6b;
-        }
-
-        .live-od.up .d {
-            color: #6aa9ff;
-        }
-
-        .live-od .none {
-            color: #4a4e57;
-        }
-
-        .live-tag {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            padding: 1px 7px;
-            border: 1px solid #2f3a2f;
-            border-radius: 99px;
-            background: #12181a;
-            color: var(--pred-dim);
-            font-size: 10px;
-            font-weight: 700;
-            white-space: nowrap;
-        }
-
-        .live-tag.on {
-            border-color: rgba(74, 222, 128, .45);
-            background: rgba(74, 222, 128, .10);
-            color: var(--bet-match);
-        }
-
-        .live-tag.on .dot {
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: var(--bet-match);
-            animation: livepulse 1.8s ease-in-out infinite;
-        }
-
-        @keyframes livepulse {
-
-            0%,
-            100% {
-                opacity: 1;
-            }
-
-            50% {
-                opacity: .25;
-            }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-            .live-tag.on .dot {
-                animation: none;
-            }
-        }
-
-        /* ===== KEIBA Viewer 推奨買い目パネル（シラベタパネルの下に分けて掲載） =====
-           出所の色分けは表と揃える: シラベタ=紫(--shiraberu) / KEIBA Viewer=金(--yoshi) */
-        .vb-bets {
-            border-color: var(--yoshi-line);
-            background: linear-gradient(180deg, #221c11, #16171c 60%);
-        }
-
-        .vb-bets .sb-bets-hd {
-            color: var(--yoshi);
-        }
-
-        /* 流し(複数点)は「金額=グループ合計」なので、点をまとめて金額を1回だけ出す */
-        .vb-group {
-            display: inline-flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 5px;
-        }
-
-        .vb-group.multi {
-            padding: 2px 6px 2px 4px;
-            border: 1px dashed #4a3a1c;
-            border-radius: 7px;
-        }
-
-        .vb-amt {
-            display: inline-flex;
-            align-items: baseline;
-            gap: 3px;
-            color: var(--yoshi);
-            font-size: 11.5px;
-            font-weight: 700;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .vb-amt i {
-            color: var(--pred-dim);
-            font-size: 9.5px;
-            font-weight: 600;
-            font-style: normal;
-        }
-
-        /* ===== 2ソースで一致した買い目の強調（両パネルに出る） ===== */
-        .sb-pick.is-match {
-            border-color: var(--bet-match);
-            background: #10241a;
-            box-shadow: 0 0 0 1px rgba(74, 222, 128, .28), 0 0 10px rgba(74, 222, 128, .18);
-        }
-
-        .sb-pick.is-match .n {
-            background: var(--bet-match);
-            color: #08130d;
-        }
-
-        .sb-pick.is-match .sep {
-            color: #38a169;
-        }
-
-        .sb-pick .mt {
-            color: var(--bet-match);
-            font-size: 10px;
-            font-weight: 800;
-            font-style: normal;
-            line-height: 1;
-            margin-right: 1px;
-        }
-
-        .sb-bets-hd .match-badge {
-            margin-left: auto;
-            padding: 1px 7px;
-            border: 1px solid rgba(74, 222, 128, .45);
-            border-radius: 99px;
-            background: rgba(74, 222, 128, .10);
-            color: var(--bet-match);
-            font-size: 10px;
-            font-weight: 700;
-            letter-spacing: 0;
-            white-space: nowrap;
-        }
-
-        .bar-rank {
-            position: absolute;
-            left: 3px;
-            top: 50%;
-            transform: translateY(-50%);
-            /* z-index は付けない: 同セル内ではDOM順でバーの上、かつ固定列(z-index:2)には透けない */
-            font-size: 11px;
-            font-weight: 700;
-            color: #fff;
-            text-shadow: 0 0 3px rgba(0, 0, 0, 0.95);
-        }
-
-        .bar-rank.r1 {
-            color: #FFD24D;
-        }
-
-        .bar-rank.r2 {
-            color: #D6DEE8;
-        }
-
-        .bar-rank.r3 {
-            color: #E0A878;
-        }
-
-        .pred-meta-row {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .pred-meta-row .pred-meta {
-            flex: 1 1 auto;
-        }
-
-        /* 手入力列の表示/非表示スイッチ（メタ行・全画面ボタンの左） */
-        .my-toggles {
-            flex: 0 0 auto;
-            display: flex;
-            gap: 5px;
-        }
-
-        .mybtn {
-            appearance: none;
-            -webkit-appearance: none;
-            font-family: inherit;
-            white-space: nowrap;
-            background: var(--pred-panel2);
-            color: #6b6f78;
-            border: 1px solid var(--pred-line);
-            border-radius: 6px;
-            padding: 4px 8px;
-            font-size: 11.5px;
-            font-weight: 700;
-        }
-
-        /* on をアクア(=ソート中の意味)にしないのは、同じ画面で色の意味が衝突するため */
-        .mybtn.on {
-            color: var(--mymark);
-            border-color: var(--mymark-line);
-            background: #241520;
-        }
-
-        .mybtn .cnt {
-            font-size: 9px;
-            margin-left: 3px;
-            vertical-align: top;
-            opacity: 0.85;
-        }
-
-        /* 騎手ランク列の切替。手入力印（ローズ）とは色を分ける */
-        .mybtn.jrbtn.on {
-            color: #ffcf8a;
-            border-color: #5a4320;
-            background: #2a2013;
-        }
-
-        /* ===== 騎手ランクの根拠シート（#predBody の外に置く＝表のスクロール構造を増やさない） ===== */
-        .jr-sheet-back {
-            position: fixed;
-            inset: 0;
-            z-index: 90;
-            background: rgba(0, 0, 0, 0.45);
-            display: none;
-        }
-
-        .jr-sheet-back.on {
-            display: block;
-        }
-
-        .jr-sheet {
-            position: fixed;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            z-index: 91;
-            max-width: 560px;
-            margin: 0 auto;
-            max-height: 72vh;
-            overflow-y: auto;
-            -webkit-overflow-scrolling: touch;
-            background: #15171c;
-            color: var(--pred-text);
-            border: 1px solid var(--pred-line);
-            border-bottom: 0;
-            border-radius: 14px 14px 0 0;
-            padding: 12px 16px calc(env(safe-area-inset-bottom) + 18px);
-            box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.5);
-            font-size: 12.5px;
-            line-height: 1.55;
-            transform: translateY(105%);
-            transition: transform 0.18s ease-out;
-        }
-
-        .jr-sheet.on {
-            transform: translateY(0);
-        }
-
-        .jr-sh-hd {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-bottom: 6px;
-        }
-
-        .jr-sh-hd b {
-            font-size: 15px;
-        }
-
-        .jr-sh-hd .ab {
-            color: var(--pred-dim);
-            font-size: 11.5px;
-        }
-
-        .jr-sh-hd .jr-x {
-            margin-left: auto;
-            appearance: none;
-            -webkit-appearance: none;
-            background: var(--pred-panel2);
-            color: var(--pred-text);
-            border: 1px solid var(--pred-line);
-            border-radius: 6px;
-            font-family: inherit;
-            font-size: 12px;
-            padding: 3px 10px;
-        }
-
-        .jr-sh-rank {
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin: 4px 0;
-        }
-
-        .jr-sh-rank .sc {
-            font-weight: 700;
-        }
-
-        .jr-sh-rank .base,
-        .jr-sh-race,
-        .jr-sh-foot {
-            color: var(--pred-dim);
-        }
-
-        .jr-sh-rank .mv.up { color: #66d39a; }
-        .jr-sh-rank .mv.down { color: #E0685F; }
-
-        .jr-sh-note {
-            margin: 6px 0;
-            padding: 6px 8px;
-            border-radius: 6px;
-            background: #1d2027;
-        }
-
-        .jr-sh-note.warn {
-            color: #FFCF4D;
-        }
-
-        .jr-sh-sec {
-            margin-top: 10px;
-            font-weight: 700;
-        }
-
-        .jr-sh-sec.minus { color: #E0685F; }
-        .jr-sh-sec.plus { color: #66d39a; }
-        .jr-sh-sec.pend { color: #9aa1b0; }
-
-        .jr-sheet ul {
-            margin: 3px 0 0;
-            padding-left: 18px;
-        }
-
-        .jr-sheet li .who {
-            color: var(--pred-dim);
-        }
-
-        .jr-sh-foot {
-            margin-top: 12px;
-            font-size: 11.5px;
-        }
-
-        .fs-btn {
-            flex: 0 0 auto;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            appearance: none;
-            -webkit-appearance: none;
-            font-family: inherit;
-            white-space: nowrap;
-            background: var(--pred-panel2);
-            color: var(--pred-text);
-            border: 1px solid var(--pred-line);
-            border-radius: 6px;
-            padding: 4px 10px;
-            margin-right: 10px;
-            font-size: 12px;
-            font-weight: 600;
-        }
-
-        .fs-exit {
-            position: fixed;
-            bottom: calc(env(safe-area-inset-bottom) + 16px);
-            right: 14px;
-            z-index: 80;
-            display: none;
-            appearance: none;
-            -webkit-appearance: none;
-            font-family: inherit;
-            background: rgba(18, 20, 26, 0.95);
-            color: #fff;
-            border: 1px solid var(--pred-line);
-            border-radius: 22px;
-            padding: 9px 16px;
-            font-size: 13px;
-            font-weight: 600;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
-        }
-
-        body.pred-fs .tabbar {
-            display: none;
-        }
-
-        body.pred-fs #screenPredictions {
-            top: 0;
-            padding-top: env(safe-area-inset-top);
-        }
-
-        body.pred-fs .pred-head {
-            display: none;
-        }
-
-        body.pred-fs .fs-exit {
-            display: block;
-        }
-
-        .pred-empty {
-            position: absolute;
-            inset: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: var(--pred-dim);
-            font-size: 13px;
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>成績ボード</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:,">
+<meta name="theme-color" content="#ebe9e5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Inter:wght@400;600&family=Schibsted+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ebe9e5,#121110);--panel:light-dark(#ffffff,#1c1b19);--panel2:light-dark(#f4f2ee,#262421);
+--line:light-dark(#dbd7cf,#35322d);--ink:light-dark(#161514,#f3f1ec);--sub:light-dark(#5b5751,#aaa59c);--mute:light-dark(#8e8980,#6e6961);
+--good:light-dark(#0f7d47,#4fd390);--goodbg:light-dark(#e1f2e8,#14281c);--goodln:light-dark(#9fd3b4,#2a5a3d);
+--bad:light-dark(#c4351c,#ff7a68);--badbg:light-dark(#fbe5df,#351a13);--badln:light-dark(#eba996,#7a3322);--onbad:light-dark(#ffffff,#230c07);
+--warn:light-dark(#975800,#f4b84c);--warnbg:light-dark(#faeed6,#30260f);--warnln:light-dark(#e1c07f,#62501f);
+--waitbg:light-dark(#e3e0da,#24231f);
+--zg:color-mix(in srgb,var(--good) 26%,transparent);--zb:color-mix(in srgb,var(--bad) 26%,transparent);
+--num:"Schibsted Grotesk",Inter,"BIZ UDPGothic",sans-serif;--tab:Inter,"BIZ UDPGothic",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 "BIZ UDPGothic","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+svg{display:block}
+.pos{color:var(--good)}.neg{color:var(--bad)}.sub{color:var(--sub)}
+.n{font-family:var(--tab);font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.scroll{overflow-x:auto}
+
+/* 外の枠（確認用のスマホ幅にも使う） */
+#app{position:relative}
+#shell{container-type:inline-size;container-name:app;min-height:100dvh;display:flex;flex-direction:column}
+#view{flex:1;width:100%;max-width:1240px;margin:0 auto;padding-bottom:24px}
+body.pv{background:var(--panel2)}
+body.pv #app{width:390px;height:min(844px,calc(100dvh - 40px));margin:20px auto;border:1px solid var(--line);border-radius:30px;overflow:hidden;transform:translateZ(0);background:var(--bg);box-shadow:0 10px 40px rgba(0,0,0,.18)}
+body.pv #shell{height:100%;min-height:0;overflow-y:auto}
+.pvb{display:none}
+@media(min-width:900px){.pvb{display:flex;position:fixed;left:16px;bottom:16px;z-index:60;align-items:center;gap:6px;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--sub);font-size:13px;cursor:pointer}}
+
+/* 上の帯 */
+.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.top .in{display:flex;align-items:center;gap:10px;max-width:1240px;margin:0 auto;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top))}
+.top h1{margin:0 auto 0 0;font-size:21px;line-height:1.2;white-space:nowrap}
+.top .upd{font-size:12.5px;color:var(--sub);white-space:nowrap}
+.top .out{border:1px solid var(--line);background:var(--panel);border-radius:10px;min-height:36px;padding:0 10px;cursor:pointer;font-size:12.5px;white-space:nowrap}
+.top .dtabs{display:none}
+.chk{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 9px;font-size:12.5px;white-space:nowrap;background:var(--goodbg);color:var(--good)}
+.chk.ng{background:var(--badbg);color:var(--bad)}
+.chk svg,.pill svg,.tile svg,.rs svg,.sec h2 svg,.zal svg{width:15px;height:15px;flex:none}
+
+/* 判断：数の帯 */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:14px 16px 0}
+.tile{display:flex;flex-direction:column;gap:4px;border-radius:14px;padding:10px 10px 9px;text-decoration:none;color:var(--ink);border:1px solid transparent}
+.tile .l{display:flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.tile b{font:700 32px/1 var(--num)}
+.tile.red{background:var(--bad);color:var(--onbad)}
+.tile.amber{background:var(--warnbg);border-color:var(--warnln)}.tile.amber .l,.tile.amber b{color:var(--warn)}
+.tile.green{background:var(--goodbg);border-color:var(--goodln)}.tile.green .l,.tile.green b{color:var(--good)}
+.tile.wait{background:var(--waitbg)}.tile.wait .l,.tile.wait b{color:var(--sub)}
+.tile.none{background:var(--panel);border-color:var(--line);color:var(--mute)}.tile.none .l,.tile.none b{color:var(--mute)}
+.pm{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:10px 18px 0;font-size:13px;color:var(--sub)}
+.pm b{font:700 17px var(--num);margin:0 2px}
+.zal{display:flex;align-items:center;gap:10px;margin:12px 16px 0;padding:11px 12px;border-radius:12px;background:var(--badbg);border:1px solid var(--badln);color:var(--ink);text-decoration:none;font-size:13.5px;line-height:1.45}
+.zal>svg{color:var(--bad);width:18px;height:18px}
+.zal span{flex:1}.zal i{font-style:normal;color:var(--sub);font-size:18px}
+
+/* 判断：節とカード */
+.sec{padding:22px 16px 8px;scroll-margin-top:60px}
+.sec h2{display:flex;align-items:center;gap:7px;margin:0;font-size:17px;line-height:1.3}
+.sec h2 .c{font:600 14px var(--tab);color:var(--sub);margin-left:2px}
+.sec.red h2{color:var(--bad)}.sec.amber h2{color:var(--warn)}.sec.green h2{color:var(--good)}.sec.wait h2,.sec.zero h2{color:var(--sub)}
+.sec p{margin:3px 0 0;font-size:13px;color:var(--sub)}
+.cards{display:grid;gap:10px;padding:0 16px}
+.card{display:block;width:100%;text-align:left;border-radius:16px;padding:12px 14px 13px;background:var(--panel);border:1px solid var(--line);cursor:pointer;color:var(--ink)}
+.card.red{background:var(--badbg);border-color:var(--badln)}
+.card.amber{background:var(--warnbg);border-color:var(--warnln)}
+.card.green{border-color:var(--goodln)}
+.card.zero,.card.mon{background:transparent;border-style:dashed}
+.ch{display:flex;align-items:flex-start;gap:8px}
+.ch .nm{font-weight:700;font-size:16px;line-height:1.35;margin-right:auto}
+.pill{display:inline-flex;align-items:center;gap:4px;flex:none;border-radius:999px;padding:3px 9px 3px 7px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.pill.red{background:var(--bad);color:var(--onbad)}
+.pill.amber{background:var(--warn);color:var(--panel)}
+.pill.green{background:var(--goodbg);color:var(--good);box-shadow:inset 0 0 0 1px var(--goodln)}
+.pill.wait,.pill.zero,.pill.mon{background:var(--waitbg);color:var(--sub)}
+.cs{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;margin-top:3px;font-size:13px;color:var(--sub)}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:5px;padding:0 5px;color:var(--sub);background:var(--panel)}
+.kp{display:flex;align-items:flex-end;gap:14px;margin-top:8px}
+.roi{font:700 34px/1 var(--num);letter-spacing:-.01em;white-space:nowrap}
+.roi small{font-size:18px;margin-left:1px}
+.roi .ar{font-size:15px;margin-right:3px;vertical-align:5px}
+.pl{display:flex;flex-direction:column;font:700 17px/1.15 var(--num);white-space:nowrap}
+.pl small{font:400 12px/1.3 "BIZ UDPGothic",sans-serif;color:var(--sub)}
+.ci{position:relative;height:28px;margin-top:10px}
+.ci .tr{position:absolute;left:0;right:0;top:12px;height:8px;border-radius:4px;overflow:hidden;display:flex}
+.ci .tr i{height:100%}.ci .tr .zb{background:var(--zb)}.ci .tr .zg{flex:1;background:var(--zg)}
+.ci .c100{position:absolute;top:8px;height:16px;border-left:1.5px dashed var(--sub)}
+.ci .c1l{position:absolute;top:-6px;transform:translateX(-50%);font:600 11.5px var(--tab);color:var(--sub)}
+.ci .tk{position:absolute;top:9px;height:14px;width:0;border-left:2.5px solid}
+.ci .tk.rv{border-color:var(--warn)}.ci .tk.st{border-color:var(--bad)}
+.ci .rg{position:absolute;top:13px;height:6px;border-radius:3px;background:var(--ink);opacity:.4}
+.ci .dt{position:absolute;top:8px;width:16px;height:16px;margin-left:-8px;border-radius:50%;border:2.5px solid var(--panel)}
+.ci .dt.pos{background:var(--good)}.ci .dt.neg{background:var(--bad)}
+.cl{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--sub)}
+.lk{display:inline-block;width:3px;height:11px;vertical-align:-1px;margin:0 3px 0 6px;border-radius:1px}.lk.rv{background:var(--warn)}.lk.st{background:var(--bad)}
+.rs{list-style:none;margin:9px 0 0;padding:0;display:grid;gap:3px}
+.rs li{display:flex;gap:6px;align-items:flex-start;font-size:13px;font-weight:700;line-height:1.4}
+.rs li svg{margin-top:2px}
+.rs .red{color:var(--bad)}.rs .amber{color:var(--warn)}.rs .ok{color:var(--good)}.rs .none{color:var(--sub);font-weight:400}
+.pg{margin-top:10px;font-size:12px;color:var(--sub)}
+.pg .t{display:flex;justify-content:space-between;gap:8px}
+.pg i{display:block;height:4px;border-radius:2px;background:color-mix(in srgb,var(--ink) 12%,transparent);margin-top:4px;overflow:hidden}
+.pg s{display:block;height:100%;background:var(--ink);opacity:.55;text-decoration:none}
+details.more{margin:18px 16px 0}
+details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px;font-weight:700;color:var(--sub);list-style:none}
+details.more summary::before{content:"›";display:inline-block;width:1em;font-size:18px;transition:transform .15s}
+details.more[open] summary::before{transform:rotate(90deg)}
+details.more .cards{padding:0}
+.foot{padding:20px 18px 8px;font-size:12.5px;color:var(--sub)}
+
+/* 収支 */
+.ctl{display:flex;flex-wrap:wrap;gap:8px;padding:14px 16px 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;flex:none;background:var(--panel)}
+.seg button{border:0;background:none;padding:0 14px;min-height:42px;cursor:pointer;white-space:nowrap;font-size:14px;color:var(--sub)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+.bars{margin:10px 16px 0;padding:8px 10px 4px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.bars .sc{overflow-x:auto}
+.bars .lg{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);padding:0 2px 2px}
+.hero{margin:10px 16px 0;border-radius:18px;padding:14px 16px 14px;background:var(--panel);border:1px solid var(--line)}
+.hero.pos{background:var(--goodbg);border-color:var(--goodln)}.hero.neg{background:var(--badbg);border-color:var(--badln)}
+.hero .tp{display:flex;align-items:center;gap:6px}
+.hero .lab{font-size:15px;font-weight:700;margin-right:auto}
+.hero .nav{border:1px solid var(--line);background:var(--panel);border-radius:12px;min-width:44px;min-height:40px;cursor:pointer;font-size:19px;line-height:1}
+.hero .nav:disabled{opacity:.35;cursor:default}
+.hero .big{font:700 46px/1.05 var(--num);letter-spacing:-.01em;margin:6px 0 10px;white-space:nowrap}
+.hero .big .ar{font-size:22px;vertical-align:8px;margin-right:4px}
+.st4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.st4 div{background:var(--panel);border-radius:10px;padding:6px 8px}
+.st4 span{display:block;font-size:12px;color:var(--sub)}
+.st4 b{font:600 14px var(--tab);font-variant-numeric:tabular-nums;white-space:nowrap}
+.box{margin:10px 16px 0;padding:4px 14px 10px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.box h2{font-size:16px;margin:10px 0 2px}
+.box .ld{margin:0 0 6px;font-size:12.5px;color:var(--sub)}
+.row{display:grid;grid-template-columns:minmax(0,8.8em) minmax(0,1fr) 6.2em;gap:8px;align-items:center;padding:8px 0;border:0;border-top:1px solid var(--line);background:none;width:100%;text-align:left;cursor:pointer}
+.row .nm{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .nm small{display:block;color:var(--sub);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.row .v{font:700 14px var(--tab);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.dv{position:relative;height:16px}
+.dv::before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;border-left:1px solid var(--mute)}
+.dv span{position:absolute;top:2px;height:12px}
+.dv .p{left:50%;background:var(--good);border-radius:0 3px 3px 0}.dv .q{right:50%;background:var(--bad);border-radius:3px 0 0 3px}
+.dv.g .p,.dv.g .q{background:var(--mute);opacity:.6}
+details.zr{margin:0;border-top:1px solid var(--line)}
+details.zr summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:13.5px;font-weight:700;color:var(--sub);list-style:none}
+.chart{width:100%}
+@container app (min-width:760px){
+ .top .dtabs{display:inline-flex;margin-right:auto}
+ .top h1{margin-right:14px}
+ .tiles{max-width:760px}
+ .cards{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+ .mgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 0;align-items:start}
+ .hero .big{font-size:56px}
+ .row{grid-template-columns:minmax(0,15em) minmax(0,1fr) 7em}
+ .tb{display:none!important}
+}
+
+/* 下のタブ */
+.tb{position:sticky;bottom:0;z-index:20;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom)}
+.tb button{border:0;background:none;min-height:58px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12.5px;color:var(--sub)}
+.tb button svg{width:23px;height:23px}
+.tb button[aria-current=page]{color:var(--ink);font-weight:700}
+.tb button[aria-current=page] svg{stroke-width:2.4}
+
+/* 合言葉 */
+.login{min-height:100dvh;display:grid;place-items:center;padding:24px 16px}
+body.pv .login{min-height:100%}
+.lgc{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:28px 22px 22px;display:grid;gap:14px}
+.lgc .mk{width:52px;height:52px;border-radius:16px;background:var(--ink);color:var(--bg);display:grid;place-items:center}
+.lgc h1{margin:0;font-size:26px;line-height:1.2}
+.lgc label{font-size:13px;color:var(--sub);display:block;margin-bottom:5px}
+.lgc input{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;min-height:50px;background:var(--bg);font-size:16px}
+.lgc input:focus{border-color:var(--ink);outline:none}
+.lgc button{border:0;background:var(--ink);color:var(--bg);border-radius:12px;min-height:50px;font-weight:700;cursor:pointer;font-size:16px}
+.lgc button:disabled{opacity:.5}
+.lgc .err{color:var(--bad);font-size:13.5px;min-height:1.4em;margin:-4px 0}
+.lgc .note{font-size:12.5px;color:var(--sub);background:var(--panel2);border-radius:10px;padding:10px 12px;margin:0}
+
+/* 詳細の窓 */
+.sheet{position:fixed;inset:0;z-index:50;display:none}
+.sheet.on{display:block}
+.sheet .dim{position:absolute;inset:0;background:rgba(0,0,0,.5)}
+.sheet .bx{position:absolute;left:0;right:0;bottom:0;height:92%;background:var(--bg);border-radius:22px 22px 0 0;overflow-y:auto;overscroll-behavior:contain;animation:up .22s ease-out}
+.sheet.side .bx{left:auto;top:0;height:100%;width:min(500px,100%);border-radius:0;animation:none}
+@keyframes up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
+.sh{position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 16px 10px;border-bottom:1px solid var(--line)}
+.sh .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 8px}
+.sheet.side .sh .grab{display:none}
+.sh .r{display:flex;align-items:center;gap:8px}
+.sh b{font-size:17px;margin-right:auto;line-height:1.3}
+.x{border:1px solid var(--line);background:var(--panel);border-radius:12px;min-width:44px;min-height:44px;cursor:pointer;font-size:16px}
+.sp{padding:12px 16px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 16px 0}
+.two>div{border-radius:14px;padding:10px 12px;background:var(--panel);border:1px solid var(--line)}
+.two>div.pos{background:var(--goodbg);border-color:var(--goodln)}.two>div.neg{background:var(--badbg);border-color:var(--badln)}
+.two .roi{font-size:28px;display:block;margin:4px 0 4px}
+.two>div>span{font-size:12.5px;color:var(--sub);display:block;line-height:1.45}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th,.tbl td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.tbl th:first-child,.tbl td:first-child{text-align:left;white-space:normal}
+.tbl th{font-weight:400;color:var(--sub);font-size:12px}
+.mini{display:inline-flex;align-items:center;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700}
+.mini.red{background:var(--bad);color:var(--onbad)}.mini.amber{background:var(--warn);color:var(--panel)}.mini.ok{background:var(--goodbg);color:var(--good)}.mini.ghost{background:var(--waitbg);color:var(--sub)}
+.wk{display:grid;grid-template-columns:repeat(auto-fit,minmax(24px,1fr));gap:4px;align-items:end;height:128px;padding-top:6px}
+.wk div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11.5px;color:var(--sub)}
+.wk s{display:block;width:72%;text-decoration:none;border-radius:3px 3px 0 0;margin:2px 0}
+.wk .zv{border-radius:0}
+.rules{margin:0;padding:0 0 4px 1.2em;font-size:13px}.rules li{margin:5px 0}
+.small{font-size:12.5px;color:var(--sub)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
 </head>
-
 <body>
-
-    <!-- ===== 上位タブ ===== -->
-    <nav class="tabbar" id="tabbar">
-        <button id="tabTickets" class="on">購入馬券</button>
-        <button id="tabPredictions">予測データ</button>
-    </nav>
-
-    <div class="app" id="app">
-        <header class="hdr">
-            <div class="hdr-date" id="hdrDate">— 年 — 月 — 日</div>
-            <div class="hdr-total">
-                <span class="lbl">TOTAL</span>
-                <span class="yen" id="hdrTotal">¥0<span class="unit">円</span></span>
-            </div>
-        </header>
-
-        <main class="stage" id="stage">
-            <div class="track" id="track"></div>
-            <div class="empty" id="empty" style="display:none;">
-                <div class="ic">—</div>
-                <div class="ti">本日の馬券はありません</div>
-                <div class="sub">No tickets for today</div>
-            </div>
-            <div class="clock" id="clock"><span class="dotlive"></span><span id="clockText">--:--:--</span><span
-                    style="color:#7f8696">JST</span></div>
-        </main>
-
-        <nav class="nav" id="nav"></nav>
-    </div>
-
-    <!-- ===== 予測データ画面 ===== -->
-    <section class="is-hidden" id="screenPredictions">
-        <div class="pred-head">
-            <div class="pred-venue-row">
-                <div class="chip-row pred-venues" id="predVenues"></div>
-                <div class="race-nav">
-                    <button class="rnav-btn" id="prevRaceBtn" aria-label="前のレース（発走時刻順）">◀ 前レース</button>
-                    <button class="rnav-btn" id="nextRaceBtn" aria-label="次のレース（発走時刻順）">次レース ▶</button>
-                </div>
-            </div>
-            <div class="chip-row pred-races" id="predRaces"></div>
-            <div class="pred-meta-row">
-                <div class="pred-meta" id="predMeta"></div>
-                <div class="my-toggles" id="myToggles"></div>
-                <button class="fs-btn" id="predFsBtn" aria-label="表を全画面表示">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-                    </svg>全画面
-                </button>
-            </div>
-            <div class="pred-sorts" id="predSorts"></div>
-        </div>
-        <div class="pred-body" id="predBody"></div>
-        <div class="pred-empty" id="predEmpty" style="display:none;">本日の予測データはありません</div>
-        <button class="fs-exit" id="predFsExit" aria-label="全画面解除">✕ 全画面解除</button>
-    </section>
-    <div class="jr-sheet-back" id="jrSheetBack"></div>
-    <div class="jr-sheet" id="jrSheet" role="dialog" aria-modal="true" aria-label="騎手ランクの根拠"></div>
-
-    <!-- Tweaks FAB -->
-    <button class="tw-fab" id="twFab" aria-label="Tweaks">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="3" />
-            <path
-                d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
-        </svg>
-    </button>
-
-    <div class="tw" id="tw" role="dialog" aria-label="Tweaks">
-        <button class="close" id="twClose" aria-label="閉じる">×</button>
-        <h3>TWEAKS</h3>
-
-        <div class="grp">
-            <div class="row"><label>デモデータ</label>
-                <div class="seg" id="segDataset">
-                    <button data-v="full" class="on">フル</button>
-                    <button data-v="single">単勝1点</button>
-                    <button data-v="empty">空</button>
-                </div>
-            </div>
-
-            <div class="row"><label>時刻シミュレーション</label>
-                <select id="simTime">
-                    <option value="real">実時刻</option>
-                    <option value="pre">発走前 (13:50)</option>
-                    <option value="mid">途中 (14:30)</option>
-                    <option value="end">全終了 (16:30)</option>
-                </select>
-            </div>
-
-            <div class="row"><label>水色の濃さ</label>
-                <input type="range" id="aquaRange" min="0" max="100" value="60" />
-            </div>
-
-            <div class="row"><label>紙の質感</label>
-                <input type="range" id="grainRange" min="0" max="100" value="80" />
-            </div>
-
-            <div class="row"><label>ウォーターマーク</label>
-                <input type="range" id="wmRange" min="0" max="100" value="40" />
-            </div>
-
-            <div class="row"><label>自動切替 (30s)</label>
-                <div class="seg" id="segAuto">
-                    <button data-v="on" class="on">ON</button>
-                    <button data-v="off">OFF</button>
-                </div>
-            </div>
-        </div>
-
-        <div class="ttl-app">
-            <label style="color:#6f7585; font-size:10px; letter-spacing:0.14em;">KEIBA VIEWER · v1.1</label>
-        </div>
-    </div>
-
-    <!-- ===== WATERMARK SVG TEMPLATE ===== -->
-    <template id="tplWatermark">
-        <svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-            <defs>
-                <symbol id="wmMark" viewBox="0 0 100 100">
-                    <g fill="none" stroke="var(--wm)" stroke-width="6">
-                        <path d="M22 78 A 36 36 0 1 1 78 78" />
-                        <path d="M34 78 A 24 24 0 1 1 66 78" stroke-width="4" />
-                    </g>
-                    <text x="50" y="62" text-anchor="middle"
-                        font-family="Hiragino Kaku Gothic ProN, Noto Sans JP, sans-serif" font-size="38"
-                        font-weight="900" fill="var(--wm)">競</text>
-                    <g fill="var(--wm)">
-                        <circle cx="26" cy="62" r="2.2" />
-                        <circle cx="74" cy="62" r="2.2" />
-                        <circle cx="30" cy="44" r="2.2" />
-                        <circle cx="70" cy="44" r="2.2" />
-                        <circle cx="40" cy="30" r="2.2" />
-                        <circle cx="60" cy="30" r="2.2" />
-                    </g>
-                </symbol>
-                <pattern id="wmp" width="140" height="120" patternUnits="userSpaceOnUse" patternTransform="rotate(-6)">
-                    <use href="#wmMark" x="0" y="0" width="90" height="90" />
-                    <use href="#wmMark" x="70" y="60" width="90" height="90" />
-                </pattern>
-            </defs>
-            <rect width="400" height="240" fill="url(#wmp)" />
-        </svg>
-    </template>
-
-    <script>
-        /* ============================================================
-         *  KEIBA TICKET VIEWER — iPhone 13, JST, paper ticket aesthetic
-         *  v1.1 — one ticket per bet type, landscape aspect ratio
-         * ============================================================ */
-
-        const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
-            "dataset": "full",
-            "simTime": "real",
-            "aqua": 100,
-            "grain": 80,
-            "watermark": 40,
-            "autoSkip": "on"
-        }/*EDITMODE-END*/;
-
-        let tweaks = Object.assign({}, TWEAK_DEFAULTS);
-
-        /* ---------- JST helpers ---------- */
-        function jstDateStr(d = new Date()) {
-            return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Tokyo' });
-        }
-        function jstTimeStr(d = new Date()) {
-            return d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Tokyo', hour12: false });
-        }
-        function simulatedNow() {
-            if (tweaks.simTime === 'real') return new Date();
-            const today = jstDateStr();
-            const map = { pre: '13:50:00', mid: '14:30:00', end: '16:30:00' };
-            const t = map[tweaks.simTime] || '13:50:00';
-            return new Date(today + 'T' + t + '+09:00');
-        }
-        function nowHHMM() {
-            return simulatedNow().toLocaleTimeString('en-GB', { timeZone: 'Asia/Tokyo', hour12: false }).slice(0, 5);
-        }
-        function compareHHMM(a, b) { return a.localeCompare(b); }
-
-        /* ---------- formatting ---------- */
-        const yen = n => '¥' + (n || 0).toLocaleString('en-US');
-        function starsForYen(n) {
-            const digits = String(n || 0).length;
-            const slots = Math.max(0, 6 - digits);
-            return '☆'.repeat(slots);
-        }
-        function starsForCount(n) {
-            const digits = String(n || 0).length;
-            const slots = Math.max(0, 4 - digits);
-            return '★'.repeat(slots);
-        }
-        function fmtJPDate(yyyy_mm_dd) {
-            const [y, m, d] = yyyy_mm_dd.split('-').map(Number);
-            return `${y}年${m}月${d}日`;
-        }
-        function jpWeekday(yyyy_mm_dd) {
-            const [y, m, d] = yyyy_mm_dd.split('-').map(Number);
-            const dt = new Date(Date.UTC(y, m - 1, d));
-            return ['日', '月', '火', '水', '木', '金', '土'][dt.getUTCDay()];
-        }
-
-        /* ---------- dummy data ---------- */
-        const DUMMY = {
-            date: jstDateStr(),
-            generated_at: new Date().toISOString(),
-            races: [
-                {
-                    venue: "中山", race_number: 9, post_time: "14:10",
-                    track: "芝", distance: 1600,
-                    tansho: [
-                        { umaban: 6, horse_name: "ナカヤマブレイブ", amount: 1500, sources: ["L1"] }
-                    ],
-                    umaren_box: null,
-                    wide_box: {
-                        members: [6, 11],
-                        horse_names: ["ナカヤマブレイブ", "リバーサイド"],
-                        combos: 1, amount_per_combo: 800, subtotal: 800
-                    },
-                    total_amount: 2300
-                },
-                {
-                    venue: "東京", race_number: 11, post_time: "15:40",
-                    track: "芝", distance: 2400,
-                    tansho: [
-                        { umaban: 3, horse_name: "ステイホーム", amount: 2800, sources: ["L1", "L2"] },
-                        { umaban: 7, horse_name: "サンプルホース", amount: 900, sources: ["L1"] }
-                    ],
-                    umaren_box: {
-                        members: [3, 7, 12],
-                        horse_names: ["ステイホーム", "サンプルホース", "テストウマ"],
-                        combos: 3, amount_per_combo: 900, subtotal: 2700
-                    },
-                    wide_box: {
-                        members: [3, 7, 12],
-                        horse_names: ["ステイホーム", "サンプルホース", "テストウマ"],
-                        combos: 3, amount_per_combo: 1100, subtotal: 3300
-                    },
-                    total_amount: 9700
-                },
-                {
-                    venue: "阪神", race_number: 12, post_time: "16:25",
-                    track: "ダ", distance: 1200,
-                    tansho: [
-                        { umaban: 14, horse_name: "ハンシンサンダー", amount: 1200, sources: ["L2"] }
-                    ],
-                    umaren_box: null, wide_box: null,
-                    total_amount: 1200
-                }
-            ],
-            grand_total: 13200
-        };
-        const DUMMY_SINGLE = {
-            date: jstDateStr(),
-            races: [{
-                venue: "東京", race_number: 11, post_time: "15:40",
-                track: "芝", distance: 2400,
-                tansho: [{ umaban: 3, horse_name: "ステイホーム", amount: 1000, sources: ["L1"] }],
-                umaren_box: null, wide_box: null,
-                total_amount: 1000
-            }],
-            grand_total: 1000
-        };
-        const DUMMY_EMPTY = { date: jstDateStr(), races: [], grand_total: 0 };
-
-        function getDataset() {
-            if (tweaks.dataset === 'single') return DUMMY_SINGLE;
-            if (tweaks.dataset === 'empty') return DUMMY_EMPTY;
-            return DUMMY;
-        }
-
-        /* ---------- state ---------- */
-        let state = {
-            data: null,
-            index: 0,
-            autoTimer: null,
-        };
-
-        const $ = sel => document.querySelector(sel);
-        const $$ = sel => Array.from(document.querySelectorAll(sel));
-
-        function renderHeader(data) {
-            $('#hdrDate').textContent = fmtJPDate(data.date);
-            $('#hdrTotal').innerHTML = `${yen(data.grand_total)}<span class="unit">円</span>`;
-        }
-
-        function raceStatus(race) {
-            const now = nowHHMM();
-            const cmp = compareHHMM(now, race.post_time);
-            if (cmp < 0) return 'upcoming';
-            if (cmp > 0) return 'finished';
-            return 'now';
-        }
-
-        /* Build tickets list for a race */
-        function ticketsForRace(race) {
-            const tickets = [];
-            if (race.tansho && race.tansho.length) {
-                tickets.push({
-                    kind: 'tansho',
-                    kanji: '単勝',
-                    en_top: 'WIN', en_bot: 'WIN',
-                    isBox: false,
-                    entries: race.tansho.map(t => ({ umaban: t.umaban, horse_name: t.horse_name, amount: t.amount })),
-                    count: race.tansho.length,
-                    subtotal: race.tansho.reduce((s, t) => s + (t.amount || 0), 0),
-                });
-            }
-            if (race.umaren_box) {
-                const b = race.umaren_box;
-                tickets.push({
-                    kind: 'umaren',
-                    kanji: '馬連',
-                    en_top: 'QUINELLA', en_bot: 'QUINELLA',
-                    isBox: true,
-                    members: b.members, horse_names: b.horse_names,
-                    combos: b.combos, per: b.amount_per_combo,
-                    subtotal: b.subtotal,
-                    count: b.combos,
-                });
-            }
-            if (race.wide_box) {
-                const b = race.wide_box;
-                tickets.push({
-                    kind: 'wide',
-                    kanji: 'ワイド',
-                    en_top: 'QUINELLA', en_bot: 'PLACE',
-                    isBox: true,
-                    members: b.members, horse_names: b.horse_names,
-                    combos: b.combos, per: b.amount_per_combo,
-                    subtotal: b.subtotal,
-                    count: b.combos,
-                });
-            }
-            return tickets;
-        }
-
-        /* render one ticket card (landscape) */
-        function renderTicketCard(race, ticket, idx, raceIdx) {
-            const dateStr = state.data.date;
-            const dow = jpWeekday(dateStr);
-            const status = raceStatus(race);
-            const statusChip =
-                status === 'now' ? `<span class="chip-upcoming chip-live">LIVE</span>`
-                    : status === 'finished' ? `<span class="chip-upcoming chip-finished">FINISHED</span>`
-                        : `<span class="chip-upcoming">UPCOMING</span>`;
-
-            const kanjiChars = ticket.kanji.split('');
-            const kanjiCls = kanjiChars.length >= 3 ? 'band-kanji stack-3' : 'band-kanji';
-            const kanjiHtml = `<div class="${kanjiCls}">${kanjiChars.map(c => `<span>${c}</span>`).join('')}</div>`;
-
-            // right column content
-            let rightContent = '';
-            if (!ticket.isBox) {
-                rightContent = `
-      <div class="entries">
-        ${ticket.entries.map(e => `
-          <div class="entry">
-            <div class="entry-name-row">
-              <div class="umaban">${e.umaban}</div>
-              <div class="horse-name">${e.horse_name}</div>
-            </div>
-            <div class="entry-amount-row">
-              <div class="amount">
-                <span class="stars">${starsForYen(e.amount)}</span>
-                <span class="num">${(e.amount || 0).toLocaleString('en-US')}</span>
-                <span class="yen-mark">円</span>
-              </div>
-            </div>
-          </div>
-        `).join('')}
-      </div>`;
-            } else {
-                // BOX layout: BOX banner, umaban row with ☆ placeholders to 5 slots, horse names list, then 組合せ/各組/合計
-                const slots = 5;
-                const filled = ticket.members.length;
-                const memberCells = ticket.members.map(m => `<span class="umaban">${m}</span>`).join('');
-                const starCells = Array.from({ length: Math.max(0, slots - filled) }).map(() => `<span class="stargap">☆</span>`).join('');
-                rightContent = `
-      <div class="box-banner">
-        <div class="box-tag-big">ボックス</div>
-        <div class="box-tag-small">BOX</div>
-      </div>
-      <div class="entries">
-        <div class="combo-numbers">
-          ${memberCells}${starCells}
-        </div>
-        <div class="combo-horses">
-          ${ticket.members.map((m, i) => `<span class="it"><b>${m}</b>${ticket.horse_names[i] || ''}</span>`).join('')}
-        </div>
-        <div class="combo-meta">
-          <div class="row">
-            <span class="k">組合せ数</span>
-            <span class="v"><span class="num">${ticket.combos}</span>通り</span>
-          </div>
-          <div class="row">
-            <span class="k">各組</span>
-            <span class="v">
-              <span class="stars">${starsForYen(ticket.per)}</span>
-              <span class="num">${(ticket.per || 0).toLocaleString('en-US')}</span>
-              <span class="yen-mark">円</span>
-            </span>
-          </div>
-        </div>
-      </div>`;
-            }
-
-            // footer per ticket
-            const ticketFoot = `
-    <div class="t-foot">
-      <span class="lbl">合計</span>
-      <div class="total">
-        <span class="stars">${starsForCount(ticket.count)}</span>
-        <span class="num">${ticket.count}</span><span class="unit">枚</span>
-      </div>
-      <div class="total">
-        <span class="stars">${starsForYen(ticket.subtotal)}</span>
-        <span class="num">${(ticket.subtotal || 0).toLocaleString('en-US')}</span><span class="unit">円</span>
-      </div>
-    </div>`;
-
-            const cardId = `wm-${raceIdx}-${idx}`;
-            return `
-    <article class="ticket" data-kind="${ticket.kind}">
-      <div class="wm" id="${cardId}"></div>
-
-      <div class="t-col-left">
-        <div class="t-yymd">${fmtJPDate(dateStr)}</div>
-        <div class="t-venue-block">
-          <div class="t-venue">${race.venue}<span class="t-venue-dow">(${dow})</span></div>
-          <div class="t-race">
-            <span class="t-race-badge">${race.race_number}</span>
-            <span class="t-race-suffix">レース</span>
-          </div>
-        </div>
-        <div class="t-left-bottom">
-          <div class="post-time">${race.post_time} 発走</div>
-          <div class="course">${race.track}${race.distance}m</div>
-          <div class="status">${statusChip}</div>
-        </div>
-      </div>
-
-      <div class="band">
-        <div class="band-en">${ticket.en_top}</div>
-        <div class="band-kanji-wrap">
-          ${kanjiHtml}
-        </div>
-        <div class="band-en">${ticket.en_bot}</div>
-      </div>
-
-      <div class="t-col-right">
-        ${rightContent}
-        ${ticketFoot}
-      </div>
-    </article>
-  `;
-        }
-
-        /* build a slide for one race (multiple tickets stacked vertically) */
-        function buildSlide(race, idx) {
-            const tk = document.createElement('div');
-            tk.className = 'slide';
-            const tickets = ticketsForRace(race);
-            if (tickets.length >= 3) tk.classList.add('tight');
-
-            tk.innerHTML = tickets.map((t, i) => renderTicketCard(race, t, i, idx)).join('');
-
-            // inject watermark SVG into each .wm
-            setTimeout(() => {
-                const tpl = document.getElementById('tplWatermark');
-                tk.querySelectorAll('.wm').forEach(host => {
-                    host.appendChild(tpl.content.cloneNode(true));
-                });
-            }, 0);
-
-            return tk;
-        }
-
-        /* ---------- render full ---------- */
-        function render() {
-            const data = state.data;
-            renderHeader(data);
-
-            const track = $('#track');
-            track.innerHTML = '';
-
-            if (!data.races || !data.races.length) {
-                $('#empty').style.display = 'flex';
-                $('#nav').innerHTML = '';
-                return;
-            } else {
-                $('#empty').style.display = 'none';
-            }
-
-            data.races.forEach((race, i) => {
-                track.appendChild(buildSlide(race, i));
-            });
-
-            renderNav();
-            applyTransform(false);
-        }
-
-        function renderNav() {
-            const nav = $('#nav');
-            nav.innerHTML = '';
-            state.data.races.forEach((r, i) => {
-                const d = document.createElement('span');
-                d.className = 'dot';
-                if (i === state.index) d.classList.add('on');
-                if (raceStatus(r) === 'finished' && i !== state.index) d.classList.add('past');
-                d.addEventListener('click', () => goTo(i));
-                nav.appendChild(d);
-            });
-        }
-
-        function applyTransform(animate = true) {
-            const track = $('#track');
-            track.style.transition = animate ? 'transform 250ms ease' : 'none';
-            track.style.transform = `translateX(${-state.index * 100}%)`;
-            $$('.dot').forEach((d, i) => d.classList.toggle('on', i === state.index));
-        }
-
-        function goTo(i, animate = true) {
-            if (!state.data.races.length) return;
-            state.index = Math.max(0, Math.min(state.data.races.length - 1, i));
-            applyTransform(animate);
-            renderNav();
-        }
-
-        /* ---------- swipe ---------- */
-        (function attachSwipe() {
-            const stage = $('#stage');
-            let sx = 0, sy = 0, dx = 0, dy = 0, t0 = 0, active = false, locked = false;
-            stage.addEventListener('touchstart', e => {
-                const t = e.touches[0]; sx = t.clientX; sy = t.clientY; dx = 0; dy = 0; t0 = Date.now(); active = true; locked = false;
-                $('#track').style.transition = 'none';
-            }, { passive: true });
-            stage.addEventListener('touchmove', e => {
-                if (!active) return;
-                const t = e.touches[0]; dx = t.clientX - sx; dy = t.clientY - sy;
-                if (!locked) {
-                    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
-                        locked = Math.abs(dy) > Math.abs(dx); // lock vertical → allow native scroll
-                    }
-                }
-                if (!locked) {
-                    const w = stage.clientWidth;
-                    $('#track').style.transform = `translateX(${(-state.index * 100) + (dx / w * 100)}%)`;
-                }
-            }, { passive: true });
-            stage.addEventListener('touchend', () => {
-                if (!active) return; active = false;
-                if (locked) { applyTransform(true); return; }
-                const w = stage.clientWidth;
-                const elapsed = Date.now() - t0;
-                if (Math.abs(dx) > 40 || (Math.abs(dx) > 20 && elapsed < 250)) {
-                    if (dx < 0) goTo(state.index + 1);
-                    else goTo(state.index - 1);
-                } else {
-                    applyTransform(true);
-                }
-            });
-            // mouse for desktop dev
-            let md = false;
-            stage.addEventListener('mousedown', e => { md = true; sx = e.clientX; sy = e.clientY; dx = 0; t0 = Date.now(); $('#track').style.transition = 'none'; });
-            window.addEventListener('mousemove', e => {
-                if (!md) return; dx = e.clientX - sx;
-                const w = stage.clientWidth;
-                $('#track').style.transform = `translateX(${(-state.index * 100) + (dx / w * 100)}%)`;
-            });
-            window.addEventListener('mouseup', () => {
-                if (!md) return; md = false;
-                if (Math.abs(dx) > 40) { if (dx < 0) goTo(state.index + 1); else goTo(state.index - 1); }
-                else applyTransform(true);
-            });
-        })();
-
-        /* ---------- auto-skip ---------- */
-        /* 「最も新しく発走時刻に到達したレース」を返す。未到達なら先頭レース。 */
-        function pickCurrentIndex() {
-            if (!state.data || !state.data.races.length) return 0;
-            const now = nowHHMM();
-            let idx = 0;
-            for (let i = 0; i < state.data.races.length; i++) {
-                if (compareHHMM(now, state.data.races[i].post_time) >= 0) idx = i;
-            }
-            return idx;
-        }
-        function autoSkipCheck() {
-            if (!state.data || !state.data.races.length) return;
-            if (tweaks.autoSkip !== 'on') return;
-            const target = pickCurrentIndex();
-            if (target !== state.index) goTo(target);
-        }
-
-        /* ---------- clock ---------- */
-        function updateClock() {
-            const d = simulatedNow();
-            $('#clockText').textContent = d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Tokyo', hour12: false });
-        }
-        function flashClock() {
-            const c = $('#clock');
-            c.classList.add('show');
-            clearTimeout(flashClock._t);
-            flashClock._t = setTimeout(() => c.classList.remove('show'), 1400);
-        }
-
-        /* ---------- load ---------- */
-        async function load() {
-            const today = jstDateStr();
-            let data = null;
-            try {
-                const r = await fetch('data/tickets_' + today.replace(/-/g, '') + '.json?t=' + Date.now(), { cache: 'no-store' });
-                if (r.ok) data = await r.json();
-            } catch (e) { /* ignore */ }
-            state.data = data || { date: today, races: [], grand_total: 0 };
-            state.index = pickCurrentIndex();
-            render();
-            applyTweakStyles();
-        }
-
-        /* ---------- tweaks ---------- */
-        function applyTweakStyles() {
-            const root = document.documentElement;
-            const t = (tweaks.aqua || 0) / 100;
-            const lerp = (a, b, t) => Math.round(a + (b - a) * t);
-            const r = lerp(207, 95, t), g = lerp(233, 182, t), b = lerp(243, 214, t);
-            root.style.setProperty('--aqua', `rgb(${r},${g},${b})`);
-            const r2 = lerp(220, 182, t), g2 = lerp(240, 223, t), b2 = lerp(248, 238, t);
-            root.style.setProperty('--aqua-soft', `rgb(${r2},${g2},${b2})`);
-            document.documentElement.style.setProperty('--grain', String(tweaks.grain / 100));
-            document.documentElement.style.setProperty('--wm-opacity', String(tweaks.watermark / 100));
-        }
-
-        function setTweak(key, value) {
-            tweaks[key] = value;
-            try {
-                window.parent.postMessage({ type: '__edit_mode_set_keys', edits: { [key]: value } }, '*');
-            } catch (e) { }
-        }
-
-        function bindTweaks() {
-            const tw = $('#tw');
-            window.addEventListener('message', e => {
-                const d = e.data;
-                if (!d || !d.type) return;
-                if (d.type === '__activate_edit_mode') {
-                    tw.classList.add('show');
-                } else if (d.type === '__deactivate_edit_mode') {
-                    tw.classList.remove('show');
-                }
-            });
-            try { window.parent.postMessage({ type: '__edit_mode_available' }, '*'); } catch (e) { }
-
-            $('#twClose').addEventListener('click', () => {
-                tw.classList.remove('show');
-                try { window.parent.postMessage({ type: '__edit_mode_dismissed' }, '*'); } catch (e) { }
-            });
-
-            $('#segDataset').querySelectorAll('button').forEach(b => {
-                b.addEventListener('click', () => {
-                    $('#segDataset').querySelectorAll('button').forEach(x => x.classList.remove('on'));
-                    b.classList.add('on');
-                    setTweak('dataset', b.dataset.v);
-                    state.data = getDataset();
-                    state.index = pickCurrentIndex();
-                    render();
-                });
-            });
-            $('#simTime').addEventListener('change', (e) => {
-                setTweak('simTime', e.target.value);
-                renderNav();
-                autoSkipCheck();
-                updateClock();
-            });
-            $('#aquaRange').addEventListener('input', e => { setTweak('aqua', +e.target.value); applyTweakStyles(); });
-            $('#grainRange').addEventListener('input', e => { setTweak('grain', +e.target.value); applyTweakStyles(); });
-            $('#wmRange').addEventListener('input', e => { setTweak('watermark', +e.target.value); applyTweakStyles(); });
-            $('#segAuto').querySelectorAll('button').forEach(b => {
-                b.addEventListener('click', () => {
-                    $('#segAuto').querySelectorAll('button').forEach(x => x.classList.remove('on'));
-                    b.classList.add('on');
-                    setTweak('autoSkip', b.dataset.v);
-                });
-            });
-
-            // sync controls to tweak values
-            $('#segDataset').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === tweaks.dataset));
-            $('#segAuto').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === tweaks.autoSkip));
-            $('#simTime').value = tweaks.simTime;
-            $('#aquaRange').value = tweaks.aqua;
-            $('#grainRange').value = tweaks.grain;
-            $('#wmRange').value = tweaks.watermark;
-        }
-
-        /* ============================================================
-         *  予測データ (Predictions) — 競馬場/レース選択・ソート・横スクロール表
-         * ============================================================ */
-        const predState = {
-            data: undefined,   // undefined=未取得, null=失敗, object=取得済
-            loading: false,
-            venueIdx: 0,
-            raceIdx: 0,
-            sortKey: 'umaban',
-            sortDir: 'asc',
-            live: null,        // {byRace: {"新潟|1": {...}}, servedAt}
-            liveTimer: null,
-        };
-
-        /* JRAリアルタイム単勝オッズの供給元（Cloudflare Worker + D1）。
-           GitHub Pages/raw.githubusercontent はCDNキャッシュで1分更新に追随できないため別配信。 */
-        const LIVE_ODDS_URL = 'https://keiba-odds.toro-2-1315.workers.dev/odds';
-        const LIVE_ODDS_INTERVAL_MS = 60000;
-
-        const PRED_SORTS = [
-            { key: 'umaban', label: '馬番', dir: 'asc' },
-            { key: 'pharaoh_winrate', label: '勝馬率', dir: 'desc' },
-            { key: 'yoshi_winrate', label: '単勝率', dir: 'desc' },
-            { key: 'tan_odds', label: '単オ', dir: 'asc' },
-            { key: 'live_odds', label: '現オ', dir: 'asc' },
-            { key: 'tan_ev', label: '単EV', dir: 'desc' },
-            { key: 'fuku_ev', label: '複EV', dir: 'desc' },
-            { key: 'shohen', label: '勝偏', dir: 'desc' },
-            { key: 'jr_ord', label: '騎ランク', dir: 'desc', jr: true },   // 騎手ランクがある日だけ出す
-        ];
-
-        /* スクレイピング由来の文字列をそのまま innerHTML に載せるための最小エスケープ */
-        function esc(s) {
-            return String(s == null ? '' : s).replace(/[&<>"]/g,
-                c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-        }
-
-        function markHtml(sym) {
-            const s = (sym || '').trim();
-            if (!s) return '<span class="mk mk-none">·</span>';
-            const c = s.startsWith('◎') ? '#ff5a5f'
-                : (s.startsWith('◯') || s.startsWith('○')) ? '#ffa94d'
-                    : s.startsWith('▲') ? '#4da8ff'
-                        : s.startsWith('△') ? '#9aa1b0'
-                            : (s.startsWith('×') || s.startsWith('✕') || s.startsWith('✖')) ? '#71757f'
-                                : '#6b6f78';
-            const sm = (s.startsWith('○') || s.startsWith('×')) ? ' mk-sm' : '';
-            return `<span class="mk${sm}" style="color:${c}">${esc(s)}</span>`;
-        }
-
-        /* 勝偏（勝率の偏差値）: 60↑ を最上位として4段階に着色 */
-        function shohenHtml(v) {
-            if (v == null) return '<span class="bar-na">—</span>';
-            const cls = v >= 60 ? 'h1' : v >= 55 ? 'h2' : v >= 50 ? 'h3' : '';
-            return `<span class="sb-hen ${cls}">${v.toFixed(1)}</span>`;
-        }
-
-        const predPct = v => (v == null) ? null : Math.round(v * 100);
-
-        function circledNum(n) {
-            return (n >= 1 && n <= 20) ? String.fromCharCode(0x2460 + n - 1) : `(${n})`;
-        }
-
-        /* 横棒は 0–100% の絶対スケール（正規化しない）。値20% → 幅の1/5。rank=順位(1位=最大値)。 */
-        function barHtml(v, cls, rank) {
-            if (v == null) return '<span class="bar-na">—</span>';
-            const w = Math.min(100, Math.max(0, v * 100));
-            const rk = rank
-                ? `<span class="bar-rank ${rank <= 3 ? 'r' + rank : 'rx'}">${circledNum(rank)}</span>`
-                : '';
-            return `<div class="bar-wrap"><div class="bar-fill ${cls}" style="width:${w.toFixed(1)}%"></div>${rk}<span class="bar-val">${predPct(v)}%</span></div>`;
-        }
-
-
-        /* ---------- 手入力印（T=Tatsuo / 複=複勝専門店） ----------
-           取得データではなく、ユーザーがタップで入れる印。localStorage に日付ごとに持ち、
-           古い日付は読み込み時に捨てる。端末をまたいだ同期はしない。 */
-        const MY_COLS = [
-            { key: 't', label: 'T', title: 'Tatsuo予想' },
-            { key: 'f', label: '複', title: '複勝専門店予想' },
-        ];
-        const MY_MARK_KEY = 'keiba_mymark_v1';   // {"2026-08-23":{"札幌|1":{"t":[3,7],"f":[5]}}}
-        const MY_COLS_KEY = 'keiba_mycols_v1';   // {"t":true,"f":true}
-        const MY_KEEP_DAYS = 3;                  // これより古い日付は読み込み時に捨てる
-
-        let myMarks = {};                        // 当日ぶんだけメモリに載せる
-        let myColsOn = { t: true, f: true };
-
-        /* ---------- 騎手ランク（S〜E） ----------
-           JSON の各馬 jr（generate_predictions_json.py → jockey_rank.py）を表示するだけ。計算は VPS 側。
-           jr が無い（古いJSON・計算失敗）日は「·」。列の表示/非表示は T/複 と同じく body のクラスだけで切り替える。 */
-        const JR_ORD = { S: 6, A: 5, B: 4, C: 3, D: 2, E: 1 };
-        const JR_COL_KEY = 'keiba_jrcol_v1';     // true/false
-        const JR_WHY = {
-            unrated: '予想家の評価がない騎手', no_match: 'このレースの条件に当てはまる評価がない',
-            ambiguous: '騎手を特定できない（略記が同じ騎手が複数）', unknown_name: '騎手を特定できない', jump: '障害レースは対象外',
-        };
-        let jrColOn = true;
-
-        function jrMeta() {
-            return (predState.data && predState.data.jockey_rank_meta) || null;
-        }
-        function jrAvailable() {
-            const m = jrMeta();
-            return !!(m && m.available === true);
-        }
-        function applyJrColVisibility() {
-            document.body.classList.toggle('hide-jr', !jrColOn);
-        }
-        function loadJrCol() {
-            jrColOn = lsGet(JR_COL_KEY, true) !== false;
-            applyJrColVisibility();
-        }
-        /* 並べ替え用の数値（S=6…E=1、無ければ null＝末尾） */
-        function prepJr() {
-            const vs = (predState.data && predState.data.venues) || [];
-            vs.forEach(v => v.races.forEach(r => r.horses.forEach(h => {
-                const rk = h.jr && h.jr.rank;
-                h.jr_ord = rk && JR_ORD[rk] ? JR_ORD[rk] : null;
-            })));
-        }
-        function jrScoreText(x) {
-            return (typeof x === 'number') ? ((x >= 0 ? '+' : '−') + Math.abs(x).toFixed(2)) : '';
-        }
-        function jrCellHtml(h) {
-            const j = h.jr;
-            if (!j) return '<span class="mk-none">·</span>';
-            if (!j.rank) return '<span class="jr-none">—</span>';
-            const low = (j.n || 0) < 2 ? ' low' : '';
-            let adj = '';
-            if (j.base && JR_ORD[j.base] && JR_ORD[j.base] !== JR_ORD[j.rank]) {
-                adj = JR_ORD[j.rank] > JR_ORD[j.base] ? '<i class="adj up">▴</i>' : '<i class="adj down">▾</i>';
-            }
-            const swap = j.swap ? '<i class="swap">替</i>' : '';
-            return `<span class="jr jr-${j.rank}${low}">${j.rank}${adj}${swap}</span>`;
-        }
-        /* PC のマウスオーバー用の1行要約 */
-        function jrTitle(h) {
-            const j = h.jr;
-            if (!j) return '';
-            if (!j.rank) return (j.name ? j.name + '：' : '') + (JR_WHY[j.why] || '');
-            const it = (arr, sg) => (arr || []).map(x => sg + x[0]).join(' ');
-            return `${j.name || ''} ${j.rank}（${jrScoreText(j.score)}） 基本${j.base || '—'}  ${it(j.plus, '＋')} ${it(j.minus, '−')}`.trim();
-        }
-        function jrHeadTitle() {
-            const m = jrMeta();
-            let t = '騎手ランク：予想家16人の評価を、このレースの条件で集計し直したもの（S〜E、—＝評価なし）。タップで根拠';
-            if (m && m.available === false) t += '\n本日は騎手ランクを作れていない';
-            if (m && m.stale) t += '\n評価期間の終わりから120日を過ぎている';
-            return t;
-        }
-        /* 「長距離は騎手、短距離は騎手の差が小さい」の目安（距離だけで決める） */
-        function jrWeightHtml(r) {
-            if (!r || !r.distance || String(r.track || '').startsWith('障')) return '';
-            const x = r.distance <= 1400 ? '小' : (r.distance >= 2400 ? '大' : '中');
-            return `<span class="jr-wt" title="予想家に共通する原則：長距離は騎手、短距離は騎手の差が小さい（黒の馬券師・虎視単単・こばとも・H氏・素ミレ）">騎手比重 ${x}</span>`;
-        }
-        function jrItems(arr) {
-            return (arr || []).map(x => `<li>${esc(x[0])} <span class="who">… ${esc(x[1])}</span></li>`).join('');
-        }
-        function openJrSheet(uma) {
-            const r = currentRace(), v = currentVenue();
-            if (!r) return;
-            const h = r.horses.find(x => String(x.umaban) === String(uma));
-            if (!h || !h.jr) return;
-            const j = h.jr, m = jrMeta() || {};
-            const dist = r.distance ? (r.track + r.distance + 'm') : (r.track || '');
-            let html = `<div class="jr-sh-hd"><b>${esc(j.name || h.jockey || '')}</b><span class="ab">（${esc(h.jockey || '')}）${esc(h.umaban)}番 ${esc(h.horse_name || '')}</span>`
-                + `<button class="jr-x" data-jrclose="1">✕ 閉じる</button></div>`;
-            if (j.rank) {
-                let mv = '';
-                if (j.base && JR_ORD[j.base] && JR_ORD[j.base] !== JR_ORD[j.rank]) {
-                    mv = JR_ORD[j.rank] > JR_ORD[j.base] ? '<span class="mv up">▴条件で上げ</span>' : '<span class="mv down">▾条件で下げ</span>';
-                }
-                html += `<div class="jr-sh-rank">${jrCellHtml(h)}<span class="sc">このレース ${j.rank}（${jrScoreText(j.score)}）</span>`
-                    + `<span class="base">基本 ${j.base || '—'}</span>${mv}</div>`;
-            } else {
-                html += `<div class="jr-sh-rank"><span class="jr-none">—</span><span>${esc(JR_WHY[j.why] || '')}</span></div>`;
-            }
-            html += `<div class="jr-sh-race">${esc(v ? v.venue : '')} ${esc(r.race_number)}R ${esc(dist)}</div>`;
-            if (j.swap) html += `<div class="jr-sh-note warn">乗り替わり：馬柱は「${esc(j.swap)}」、JRAの出走表は「${esc(j.name || '')}」。ランクは JRA の騎手で出している</div>`;
-            if ((j.n || 0) === 1) html += '<div class="jr-sh-note">予想家1人だけの評価（低信頼）</div>';
-            if (j.split) html += '<div class="jr-sh-note warn">⚠ このレースの条件では、予想家の評価が割れている</div>';
-            if (!j.rank && j.best && j.best.length) html += `<div class="jr-sh-note">得意条件：${esc(j.best.join('・'))}</div>`;
-            if (j.minus && j.minus.length) html += `<div class="jr-sh-sec minus">▼ 割り引く条件（このレースに当てはまる）</div><ul>${jrItems(j.minus)}</ul>`;
-            if (j.plus && j.plus.length) html += `<div class="jr-sh-sec plus">▲ 買い条件（このレースに当てはまる）</div><ul>${jrItems(j.plus)}</ul>`;
-            if (j.rank && !(j.minus && j.minus.length) && !(j.plus && j.plus.length)) html += '<div class="jr-sh-note">このレースの条件に当てはまる評価はない（一般的な評価だけで計算）</div>';
-            if (j.pending && j.pending.length) html += `<div class="jr-sh-sec pend">… 馬や当日の状況しだい（ランクには入れていない）</div><ul>${jrItems(j.pending)}</ul>`;
-            const foot = [];
-            if (j.n) foot.push(`予想家${j.n}人（このレースの条件に言及したのは${j.nc || 0}人）`);
-            if (m.period) foot.push(`評価期間 ${esc(m.period)}`);
-            html += `<div class="jr-sh-foot">${foot.join('・')}`
-                + (m.stale ? '<br>評価期間の終わりから120日を過ぎている（騎手評価分析の再実行が必要）' : '')
-                + '<br>予想家の見方を数値にしたもので、成績や回収率ではない。（2021〜22）は期間外の記事（重み0.5倍）</div>';
-            $('#jrSheet').innerHTML = html;
-            $('#jrSheet').classList.add('on');
-            $('#jrSheetBack').classList.add('on');
-        }
-        function closeJrSheet() {
-            const sh = $('#jrSheet');
-            if (!sh) return;
-            sh.classList.remove('on');
-            $('#jrSheetBack').classList.remove('on');
-        }
-
-        /* プライベートモード/容量超過でも落ちないように必ず try で包む */
-        function lsGet(key, fb) {
-            try { const s = localStorage.getItem(key); return s ? JSON.parse(s) : fb; }
-            catch (e) { return fb; }
-        }
-        function lsSet(key, v) {
-            try { localStorage.setItem(key, JSON.stringify(v)); }
-            catch (e) { /* 保存できなくてもその場の操作は続行する */ }
-        }
-
-        /* 日付キーは JSON 側の date を優先（日跨ぎでも表示中の表と一致させる） */
-        function myDate() {
-            return (predState.data && predState.data.date) || jstDateStr();
-        }
-        function myRaceKey() {
-            const v = currentVenue(), r = currentRace();
-            return (v && r) ? v.venue + '|' + r.race_number : '';
-        }
-
-        function applyMyColVisibility() {
-            document.body.classList.toggle('hide-my-t', !myColsOn.t);
-            document.body.classList.toggle('hide-my-f', !myColsOn.f);
-        }
-        function loadMyCols() {
-            myColsOn = Object.assign({ t: true, f: true }, lsGet(MY_COLS_KEY, {}));
-            applyMyColVisibility();
-        }
-
-        function loadMyMarks() {
-            const all = lsGet(MY_MARK_KEY, {}), keep = {};
-            const cutoff = new Date(Date.now() - MY_KEEP_DAYS * 86400000)
-                .toLocaleDateString('en-CA', { timeZone: 'Asia/Tokyo' });
-            Object.keys(all).forEach(d => { if (d >= cutoff) keep[d] = all[d]; });
-            if (Object.keys(keep).length !== Object.keys(all).length) lsSet(MY_MARK_KEY, keep);
-            myMarks = keep[myDate()] || {};
-        }
-        function saveMyMarks() {
-            const all = lsGet(MY_MARK_KEY, {});
-            all[myDate()] = myMarks;
-            lsSet(MY_MARK_KEY, all);
-        }
-
-        function isMyMarked(col, uma) {
-            const e = myMarks[myRaceKey()];
-            return !!(e && e[col] && e[col].indexOf(uma) >= 0);
-        }
-        function toggleMyMark(col, uma) {
-            const rk = myRaceKey();
-            if (!rk) return;
-            const e = myMarks[rk] || (myMarks[rk] = {});
-            const arr = e[col] || (e[col] = []);
-            const i = arr.indexOf(uma);
-            if (i >= 0) arr.splice(i, 1); else arr.push(uma);
-            if (!arr.length) delete e[col];
-            if (!Object.keys(e).length) delete myMarks[rk];
-            saveMyMarks();
-        }
-        function myDayCount(col) {
-            return Object.keys(myMarks).reduce((n, k) => n + ((myMarks[k][col] || []).length), 0);
-        }
-        function myCellHtml(col, uma) {
-            return isMyMarked(col, uma)
-                ? '<span class="my-mk">！</span>'
-                : '<span class="my-mk off">·</span>';
-        }
-
-        /* 本日の入力頭数をバッジに出す = 列を隠していても入力済みだと気付ける */
-        function renderMyToggles() {
-            const host = $('#myToggles');
-            if (!host) return;
-            host.innerHTML = MY_COLS.map(c => {
-                const n = myDayCount(c.key), on = !!myColsOn[c.key];
-                return `<button class="mybtn${on ? ' on' : ''}" data-mycol="${c.key}" aria-pressed="${on}"`
-                    + ` title="${c.title}の列を表示/非表示（本日の入力 ${n}頭）">${c.label}`
-                    + `${n ? `<i class="cnt">${n}</i>` : ''}</button>`;
-            }).join('')
-                + `<button class="mybtn jrbtn${jrColOn ? ' on' : ''}" data-jrcol="1" aria-pressed="${jrColOn}"`
-                + ` title="騎手ランクの列を表示/非表示">騎</button>`;
-        }
-
-        function currentVenue() {
-            const vs = predState.data && predState.data.venues;
-            if (!vs || !vs.length) return null;
-            return vs[Math.min(predState.venueIdx, vs.length - 1)];
-        }
-        function currentRace() {
-            const v = currentVenue();
-            if (!v || !v.races.length) return null;
-            return v.races[Math.min(predState.raceIdx, v.races.length - 1)];
-        }
-
-        /* 「現在/次レース」= 発走済の最後のレース。未発走なら先頭。 */
-        function predPickRaceIdx(races) {
-            if (!races || !races.length) return 0;
-            const now = nowHHMM();
-            let idx = 0;
-            for (let i = 0; i < races.length; i++) {
-                if (races[i].post_time && compareHHMM(now, races[i].post_time) >= 0) idx = i;
-            }
-            return idx;
-        }
-
-        /* 全競馬場のレースを「発走時刻順」に並べた配列（{vi,ri,...}）。前/次レース移動に使用。 */
-        function globalRaceOrder() {
-            const list = [];
-            ((predState.data && predState.data.venues) || []).forEach((v, vi) => {
-                v.races.forEach((r, ri) => {
-                    list.push({ vi, ri, post: r.post_time || '99:99', venue: v.venue, rno: r.race_number });
-                });
-            });
-            list.sort((a, b) => a.post.localeCompare(b.post) || a.venue.localeCompare(b.venue) || a.rno - b.rno);
-            return list;
-        }
-        function currentGlobalIdx(order) {
-            return order.findIndex(o => o.vi === predState.venueIdx && o.ri === predState.raceIdx);
-        }
-        /* 発走時刻順で delta だけ移動（競馬場をまたいで遷移）。 */
-        function gotoRaceDelta(delta) {
-            const order = globalRaceOrder();
-            if (!order.length) return;
-            let idx = currentGlobalIdx(order);
-            if (idx < 0) idx = 0;
-            idx = Math.max(0, Math.min(order.length - 1, idx + delta));
-            predState.venueIdx = order[idx].vi;
-            predState.raceIdx = order[idx].ri;
-            renderPredictions();
-        }
-        function renderRaceNav() {
-            const order = globalRaceOrder();
-            const idx = currentGlobalIdx(order);
-            $('#prevRaceBtn').disabled = (idx <= 0);
-            $('#nextRaceBtn').disabled = (idx < 0 || idx >= order.length - 1);
-        }
-
-        async function loadPredictions() {
-            if (predState.loading) return;
-            predState.loading = true;
-            renderPredictions();
-            const today = jstDateStr();
-            let data = null;
-            try {
-                const r = await fetch('data/predictions_' + today.replace(/-/g, '') + '.json?t=' + Date.now(), { cache: 'no-store' });
-                if (r.ok) data = await r.json();
-            } catch (e) { /* ignore */ }
-            predState.data = data;
-            prepJr();               // 騎手ランクの並べ替え用の数値
-            loadMyMarks();          // 日付キー(data.date)が確定してから読む
-            predState.loading = false;
-            predState.venueIdx = 0;
-            const v = currentVenue();
-            predState.raceIdx = v ? predPickRaceIdx(v.races) : 0;
-            mergeLiveIntoHorses();
-            renderPredictions();
-        }
-
-        /* ---------- JRA リアルタイム単勝オッズ ---------- */
-        function liveKey(venue, raceNo) { return venue + '|' + raceNo; }
-
-        function currentLive() {
-            const v = currentVenue(), r = currentRace();
-            if (!v || !r || !predState.live) return null;
-            return predState.live.byRace[liveKey(v.venue, r.race_number)] || null;
-        }
-
-        /* 取得値を各馬の live_odds に載せる（並べ替えを効かせるため） */
-        function mergeLiveIntoHorses() {
-            const vs = (predState.data && predState.data.venues) || [];
-            const byRace = (predState.live && predState.live.byRace) || {};
-            vs.forEach(v => v.races.forEach(r => {
-                const o = byRace[liveKey(v.venue, r.race_number)];
-                r.horses.forEach(h => {
-                    const val = o && o.odds ? o.odds[String(h.umaban)] : undefined;
-                    h.live_odds = (typeof val === 'number') ? val : null;
-                });
-            }));
-        }
-
-        async function loadLiveOdds() {
-            const today = jstDateStr().replace(/-/g, '');
-            try {
-                const r = await fetch(LIVE_ODDS_URL + '?date=' + today + '&t=' + Date.now(),
-                    { cache: 'no-store' });
-                if (!r.ok) return;
-                const d = await r.json();
-                const byRace = {};
-                (d.races || []).forEach(x => { byRace[liveKey(x.venue, x.race)] = x; });
-                predState.live = { byRace, servedAt: d.served_at || '' };
-            } catch (e) {
-                return;   // 取得できない日/時間帯は静かに無視（列は「—」のまま）
-            }
-            if (!predState.data) return;
-            mergeLiveIntoHorses();
-            // 現オ で並べ替え中のときだけ組み直す。それ以外はセルだけ差し替えてスクロール位置を保つ
-            if (predState.sortKey === 'live_odds') {
-                const body = $('#predBody'), top = body ? body.scrollTop : 0;
-                renderPredTable();
-                if (body) body.scrollTop = top;
-            } else {
-                applyLiveOdds();
-            }
-            renderPredMeta();
-        }
-
-        function liveCellHtml(h) {
-            if (h.live_odds == null) return '<span class="none">—</span>';
-            const cur = h.live_odds;
-            let cls = '', arrow = '';
-            if (typeof h.tan_odds === 'number' && h.tan_odds > 0) {
-                const diff = cur - h.tan_odds;
-                // 前日値との差が1%未満はフラット扱い
-                if (Math.abs(diff) >= h.tan_odds * 0.01) {
-                    cls = diff < 0 ? 'down' : 'up';
-                    arrow = `<i class="d">${diff < 0 ? '↓' : '↑'}</i>`;
-                }
-            }
-            return `<span class="live-od ${cls}"><i class="v">${cur.toFixed(1)}</i>${arrow}</span>`;
-        }
-
-        /* 表を組み直さずに「現オ」セルだけ更新する（スクロール位置と操作感を保つ） */
-        function applyLiveOdds() {
-            const r = currentRace();
-            if (!r) return;
-            const byUma = new Map(r.horses.map(h => [String(h.umaban), h]));
-            document.querySelectorAll('#predBody td[data-live-uma]').forEach(td => {
-                const h = byUma.get(td.dataset.liveUma);
-                if (h) td.innerHTML = liveCellHtml(h);
-            });
-        }
-
-        function metaBadgeHtml() {
-            const d = predState.data;
-            if (!d) return '';
-            if (d.meta_post_time_missing > 0) return '<span class="meta-na">⏱発走時刻未取得</span>';
-            const srcs = d.meta_sources || {};
-            const label = { jra_schedule: 'JRA', shiraberu: 'シラベタ', viewer: 'ビューア' };
-            const alt = Object.keys(srcs).filter(k => k !== 'screener' && srcs[k] > 0);
-            if (!alt.length) return '';
-            return `<span class="meta-alt">⏱${alt.map(k => label[k] || k).join('/')}由来</span>`;
-        }
-
-        function liveTagHtml() {
-            const o = currentLive();
-            if (!o) return '';
-            const t = (o.updated_at || '').slice(11, 16);   // ISO(UTC)
-            const jst = t ? new Date(o.updated_at).toLocaleTimeString('ja-JP',
-                { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tokyo' }) : '';
-            return o.is_final
-                ? `<span class="live-tag">現オッズ 確定</span>`
-                : `<span class="live-tag on"><i class="dot"></i>現オッズ ${jst} 更新</span>`;
-        }
-
-        function startLivePolling() {
-            stopLivePolling();
-            loadLiveOdds();
-            predState.liveTimer = setInterval(() => {
-                if (document.hidden) return;    // 非表示タブでは叩かない
-                loadLiveOdds();
-            }, LIVE_ODDS_INTERVAL_MS);
-        }
-
-        function stopLivePolling() {
-            if (predState.liveTimer) clearInterval(predState.liveTimer);
-            predState.liveTimer = null;
-        }
-
-        function renderVenueChips() {
-            const host = $('#predVenues');
-            const vs = (predState.data && predState.data.venues) || [];
-            host.innerHTML = vs.map((v, i) =>
-                `<button class="chip${i === predState.venueIdx ? ' on' : ''}" data-i="${i}">${v.venue}</button>`
-            ).join('');
-            host.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
-                predState.venueIdx = +b.dataset.i;
-                const v = currentVenue();
-                if (!v.races[predState.raceIdx]) predState.raceIdx = predPickRaceIdx(v.races);
-                renderPredictions();
-            }));
-        }
-
-        function renderRaceChips() {
-            const host = $('#predRaces');
-            const v = currentVenue();
-            const races = v ? v.races : [];
-            host.innerHTML = races.map((r, i) =>
-                `<button class="chip${i === predState.raceIdx ? ' on' : ''}" data-i="${i}">${r.race_number}R</button>`
-            ).join('');
-            host.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
-                predState.raceIdx = +b.dataset.i;
-                renderPredictions();
-            }));
-            const on = host.querySelector('.chip.on');
-            if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
-        }
-
-        function renderSortRow() {
-            const host = $('#predSorts');
-            host.innerHTML = PRED_SORTS.filter(s => !s.jr || jrAvailable()).map(s => {
-                const on = s.key === predState.sortKey;
-                const ar = on ? `<span class="ar">${predState.sortDir === 'asc' ? '▲' : '▼'}</span>` : '';
-                return `<button class="sortbtn${on ? ' on' : ''}" data-k="${s.key}" data-d="${s.dir}">${s.label}${ar}</button>`;
-            }).join('');
-            host.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
-                const k = b.dataset.k;
-                if (predState.sortKey === k) {
-                    predState.sortDir = predState.sortDir === 'asc' ? 'desc' : 'asc';
-                } else {
-                    predState.sortKey = k;
-                    predState.sortDir = b.dataset.d;
-                }
-                renderPredictions();
-            }));
-        }
-
-        function renderPredMeta() {
-            const host = $('#predMeta');
-            const v = currentVenue();
-            const r = currentRace();
-            if (!r) { host.innerHTML = ''; return; }
-            const irukaNa = (predState.data && predState.data.iruka_available === false)
-                ? '<span class="iruka-na">★イルカ未取得</span>' : '';
-            const sbNa = (predState.data && predState.data.shiraberu_available === false)
-                ? '<span class="sb-na">◆シラベタ未取得</span>' : '';
-            const dist = r.distance ? (r.track + r.distance + 'm') : (r.track || '');
-            host.innerHTML =
-                `<span class="rno">${v.venue} ${r.race_number}R</span>` +
-                `<span>${r.post_time || '--:--'} 発走</span>` +
-                `<span>${dist}</span>` + jrWeightHtml(r) +
-                `<span>${r.horses.length}頭</span>` + liveTagHtml() + metaBadgeHtml() + irukaNa + sbNa;
-        }
-
-        function sortHorses(horses) {
-            const k = predState.sortKey;
-            const sign = predState.sortDir === 'asc' ? 1 : -1;
-            return horses.slice().sort((a, b) => {
-                const av = a[k], bv = b[k];
-                const an = (av == null), bn = (bv == null);
-                if (an && bn) return a.umaban - b.umaban;
-                if (an) return 1;   // 欠損は常に末尾
-                if (bn) return -1;
-                if (av === bv) return a.umaban - b.umaban;
-                return (av < bv ? -1 : 1) * sign;
-            });
-        }
-
-        function renderPredTable() {
-            const host = $('#predBody');
-            const r = currentRace();
-            if (!r) { host.innerHTML = ''; return; }
-            // 指標ごとに「順位(1位=最大値)」を算出
-            const rankMap = (key) => {
-                const ranked = r.horses.filter(h => h[key] != null)
-                    .slice().sort((a, b) => b[key] - a[key]);
-                const m = new Map();
-                ranked.forEach((h, i) => m.set(h.umaban, i + 1));
-                return m;
-            };
-            const phRank = rankMap('pharaoh_winrate');
-            const yoRank = rankMap('yoshi_winrate');
-            const evCell = v => (v == null) ? '<span class="bar-na">—</span>'
-                : `<span class="${v >= 1 ? 'ev-good' : ''}">${v.toFixed(2)}</span>`;
-            const rows = sortHorses(r.horses).map(h => `
-        <tr>
-          <td class="col-uma"><span class="uma-badge">${h.umaban}</span></td>
-          <td class="col-name"><span class="hname">${h.horse_name || ''}</span></td>
-          <td class="jockey">${h.jockey || ''}</td>
-          <td class="jr-col" data-jr-uma="${h.umaban}" title="${esc(jrTitle(h))}">${jrCellHtml(h)}</td>
-          <td>${h.iruka ? '<span class="iruka-star">★</span>' : '<span class="mk-none">·</span>'}</td>
-          <td>${h.chumoku ? '<span class="chumoku-mark">◆</span>' : '<span class="mk-none">·</span>'}</td>
-          <td class="my-col my-c-t" data-mycol="t" data-uma="${h.umaban}">${myCellHtml('t', h.umaban)}</td>
-          <td class="my-col my-c-f" data-mycol="f" data-uma="${h.umaban}">${myCellHtml('f', h.umaban)}</td>
-          <td class="bar-cell col-ph">${barHtml(h.pharaoh_winrate, 'ph', phRank.get(h.umaban))}</td>
-          <td class="bar-cell">${barHtml(h.yoshi_winrate, 'yo', yoRank.get(h.umaban))}</td>
-          <td>${h.tan_odds == null ? '—' : h.tan_odds.toFixed(1)}</td>
-          <td data-live-uma="${h.umaban}">${liveCellHtml(h)}</td>
-          <td>${evCell(h.tan_ev)}</td>
-          <td>${evCell(h.fuku_ev)}</td>
-          <td>${markHtml(h.mark_sou)}</td>
-          <td>${markHtml(h.mark_teki)}</td>
-          <td>${markHtml(h.mark_kai)}</td>
-          <td>${markHtml(h.mark_soku)}</td>
-          <td class="sb-sep">${shohenHtml(h.shohen)}</td>
-          <td class="sb-col">${markHtml(h.mark_tan_ev)}</td>
-          <td class="sb-col">${markHtml(h.mark_fuku_ev)}</td>
-          <td class="sb-col">${markHtml(h.mark_win_rate)}</td>
-          <td class="sb-col">${markHtml(h.mark_place_rate)}</td>
-        </tr>`).join('');
-            host.innerHTML = `
-      <div class="pred-scroll-inner">
-      <table class="pred-table">
-        <thead><tr>
-          <th class="col-uma">馬番</th>
-          <th class="col-name">馬名</th>
-          <th>騎手</th>
-          <th class="jr-col" title="${esc(jrHeadTitle())}">騎手<br>ランク</th>
-          <th title="イルカ推奨（不利馬）">★</th>
-          <th class="sb-head" title="シラベタ 注目馬">注</th>
-          <th class="my-head my-col my-c-t" title="Tatsuo予想（手入力・タップで！）">T</th>
-          <th class="my-head my-col my-c-f" title="複勝専門店予想（手入力・タップで！）">複</th>
-          <th class="bar-cell col-ph" style="color:var(--pharaoh)">勝馬率</th>
-          <th class="bar-cell" style="color:var(--yoshi)">単勝率</th>
-          <th title="馬柱の単勝オッズ（前日夕方時点）">単オ</th>
-          <th style="color:var(--live-odds)" title="JRA公式のリアルタイム単勝オッズ（1分ごと更新／↓=支持集中 ↑=人気下降）">現オ</th>
-          <th>単EV</th><th>複EV</th>
-          <th>総</th><th>的</th><th>回</th><th>速</th>
-          <th class="sb-head sb-sep" title="シラベタ 勝偏（勝率の偏差値）">勝偏</th>
-          <th class="sb-head sb-col" title="シラベタ 単勝期待値印">単期</th>
-          <th class="sb-head sb-col" title="シラベタ 複勝期待値印">複期</th>
-          <th class="sb-head sb-col" title="シラベタ 予測勝率印">予勝</th>
-          <th class="sb-head sb-col" title="シラベタ 予測複勝率印">予複</th>
-        </tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
-      ${betsHtml(r)}
-      ${viewerBetsHtml(r)}
-      </div>`;
-        }
-
-        /* ---------- シラベタ 推奨買い目（表の直下） ---------- */
-        const KENSHU_CLASS = {
-            '単勝': 'k-tan', '複勝': 'k-fuku', '枠連': 'k-umaren', '馬連': 'k-umaren',
-            'ワイド': 'k-wide', '馬単': 'k-umaren',
-            '3連複': 'k-tri', '三連複': 'k-tri', '3連単': 'k-tri', '三連単': 'k-tri',
-        };
-
-        /* 2ソースで一致した買い目は ✓ + 緑で強調（両パネル共通） */
-        function pickHtml(p) {
-            const cls = p.match ? ' is-match' : '';
-            const chk = p.match ? '<i class="mt">✓</i>' : '';
-            if (p.legs && p.legs.length) {
-                const inner = p.legs
-                    .map(n => `<i class="n">${n}</i>`)
-                    .join('<i class="sep">–</i>');
-                return `<span class="sb-pick${cls}">${chk}${inner}</span>`;
-            }
-            return `<span class="sb-pick${cls}">${chk}<span class="raw">${esc(p.text || '')}</span></span>`;
-        }
-
-        function matchBadge(race, otherName) {
-            const n = race.bets_match_count || 0;
-            return n ? `<span class="match-badge">✓ ${otherName}と一致 ${n}点</span>` : '';
-        }
-
-        function betsHtml(race) {
-            // シラベタ自体が未取得の日はセクションごと出さない（メタ行に◆未取得を表示）
-            if (predState.data && predState.data.shiraberu_available === false) return '';
-            const v = currentVenue();
-            const groups = race.shiraberu_bets || [];
-            const body = groups.length
-                ? groups.map(g => {
-                    const cls = KENSHU_CLASS[g.type] || '';
-                    const picks = (g.picks || []).map(pickHtml).join('');
-                    return `<div class="sb-bet-row">
-              <span class="sb-kenshu ${cls}">${esc(g.type)}</span>
-              <div class="sb-picks">${picks}</div>
-            </div>`;
-                }).join('')
-                : '<div class="sb-bets-none">このレースの推奨買い目はありません</div>';
-            return `<div class="sb-bets-anchor"><div class="sb-bets">
-        <div class="sb-bets-hd">◆ シラベタ 推奨買い目
-          <span class="sub">${v ? v.venue : ''} ${race.race_number}R / 前日買い目</span>
-          ${matchBadge(race, 'ビューア')}
-        </div>${body}
-      </div></div>`;
-        }
-
-        /* ---------- KEIBA Viewer 推奨買い目（シラベタパネルの下） ---------- */
-        function fmtYen(n) {
-            return (n === null || n === undefined) ? '' : '¥' + Number(n).toLocaleString('ja-JP');
-        }
-
-        function viewerBetsHtml(race) {
-            // ビューア買い目が未取得の日はセクションごと出さない
-            if (!predState.data || predState.data.viewer_bets_available !== true) return '';
-            const v = currentVenue();
-            const groups = race.viewer_bets || [];
-            const body = groups.length
-                ? groups.map(g => {
-                    const cls = KENSHU_CLASS[g.type] || '';
-                    // 流し(点数>1)は金額がグループ合計なので、点をまとめて金額を1回だけ出す
-                    const inner = (g.groups || []).map(grp => {
-                        const picks = (grp.picks || []).map(pickHtml).join('');
-                        const multi = (grp.points || 1) > 1;
-                        const amt = (grp.amount === null || grp.amount === undefined) ? ''
-                            : `<span class="vb-amt">${fmtYen(grp.amount)}${multi ? `<i>${grp.points}点合計</i>` : ''}</span>`;
-                        return `<span class="vb-group${multi ? ' multi' : ''}">${picks}${amt}</span>`;
-                    }).join('');
-                    return `<div class="sb-bet-row">
-              <span class="sb-kenshu ${cls}">${esc(g.type)}</span>
-              <div class="sb-picks">${inner}</div>
-            </div>`;
-                }).join('')
-                : '<div class="sb-bets-none">このレースの推奨買い目はありません（★BET対象外）</div>';
-            return `<div class="sb-bets-anchor"><div class="sb-bets vb-bets">
-        <div class="sb-bets-hd">◆ KEIBAビューア 推奨買い目
-          <span class="sub">${v ? v.venue : ''} ${race.race_number}R / ★BET</span>
-          ${matchBadge(race, 'シラベタ')}
-        </div>${body}
-      </div></div>`;
-        }
-
-        /* 買い目パネルの幅 = 表の横スクロール量に依らない「可視幅」 */
-        function syncBetsWidth() {
-            const body = $('#predBody');
-            if (!body) return;
-            body.querySelectorAll('.sb-bets-anchor').forEach(el => {
-                el.style.width = body.clientWidth + 'px';
-            });
-        }
-
-        function renderPredictions() {
-            closeJrSheet();
-            const emptyEl = $('#predEmpty');
-            const clear = () => {
-                $('#predVenues').innerHTML = ''; $('#predRaces').innerHTML = '';
-                $('#predMeta').innerHTML = ''; $('#predSorts').innerHTML = '';
-                $('#myToggles').innerHTML = ''; $('#predBody').innerHTML = '';
-            };
-            if (predState.loading && predState.data === undefined) {
-                clear();
-                emptyEl.textContent = '読み込み中…';
-                emptyEl.style.display = 'flex';
-                return;
-            }
-            const vs = (predState.data && predState.data.venues) || [];
-            if (!vs.length) {
-                clear();
-                emptyEl.textContent = '本日の予測データはありません';
-                emptyEl.style.display = 'flex';
-                return;
-            }
-            emptyEl.style.display = 'none';
-            renderVenueChips();
-            renderRaceNav();
-            renderRaceChips();
-            renderSortRow();
-            renderPredMeta();
-            renderMyToggles();
-            renderPredTable();
-            syncBetsWidth();
-        }
-
-        /* ---------- 上位タブ切替 ---------- */
-        function switchTab(name) {
-            const isPred = (name === 'predictions');
-            if (!isPred) document.body.classList.remove('pred-fs');
-            $('#app').classList.toggle('is-hidden', isPred);
-            $('#screenPredictions').classList.toggle('is-hidden', !isPred);
-            $('#twFab').classList.toggle('is-hidden', isPred);
-            $('#tabTickets').classList.toggle('on', !isPred);
-            $('#tabPredictions').classList.toggle('on', isPred);
-            if (isPred && predState.data === undefined && !predState.loading) loadPredictions();
-            // リアルタイムオッズは予測タブを見ている間だけポーリングする
-            if (isPred) startLivePolling(); else stopLivePolling();
-        }
-        function bindTabs() {
-            $('#tabTickets').addEventListener('click', () => switchTab('tickets'));
-            $('#tabPredictions').addEventListener('click', () => switchTab('predictions'));
-            $('#predFsBtn').addEventListener('click', () => document.body.classList.add('pred-fs'));
-            $('#predFsExit').addEventListener('click', () => document.body.classList.remove('pred-fs'));
-            $('#prevRaceBtn').addEventListener('click', () => gotoRaceDelta(-1));
-            $('#nextRaceBtn').addEventListener('click', () => gotoRaceDelta(+1));
-            /* 表は毎回 innerHTML で組み直されるので、セルではなく #predBody 側で受ける */
-            $('#predBody').addEventListener('click', e => {
-                const jtd = e.target.closest('td[data-jr-uma]');
-                if (jtd) { openJrSheet(jtd.dataset.jrUma); return; }
-                const td = e.target.closest('td[data-mycol]');
-                if (!td) return;
-                const col = td.dataset.mycol, uma = +td.dataset.uma;
-                toggleMyMark(col, uma);
-                td.innerHTML = myCellHtml(col, uma);   // 表全体は組み直さない＝スクロール位置が飛ばない
-                td.classList.remove('flash');
-                void td.offsetWidth;                   // アニメを確実に頭から流し直す
-                td.classList.add('flash');
-                renderMyToggles();
-            });
-            /* トグルも中身を作り直すので、器(#myToggles)側で受ける */
-            $('#myToggles').addEventListener('click', e => {
-                if (e.target.closest('button[data-jrcol]')) {
-                    jrColOn = !jrColOn;
-                    lsSet(JR_COL_KEY, jrColOn);
-                    applyJrColVisibility();            // body のクラスだけ。表は再描画しない
-                    renderMyToggles();
-                    return;
-                }
-                const b = e.target.closest('button[data-mycol]');
-                if (!b) return;
-                const k = b.dataset.mycol;
-                myColsOn[k] = !myColsOn[k];
-                lsSet(MY_COLS_KEY, myColsOn);
-                applyMyColVisibility();                // body のクラスだけ。表は再描画しない
-                renderMyToggles();
-            });
-            $('#jrSheetBack').addEventListener('click', closeJrSheet);
-            $('#jrSheet').addEventListener('click', e => { if (e.target.closest('[data-jrclose]')) closeJrSheet(); });
-            document.addEventListener('keydown', e => { if (e.key === 'Escape') closeJrSheet(); });
-            window.addEventListener('resize', syncBetsWidth);
-            window.addEventListener('orientationchange', () => setTimeout(syncBetsWidth, 120));
-            // タブ復帰時は待たずに即更新（1分待つと古い値が見える）
-            document.addEventListener('visibilitychange', () => {
-                if (!document.hidden && predState.liveTimer) loadLiveOdds();
-            });
-        }
-
-        /* ---------- init ---------- */
-        window.addEventListener('load', async () => {
-            bindTweaks();
-            bindTabs();
-            loadMyCols();
-            loadJrCol();
-            loadMyMarks();
-            await load();
-            updateClock();
-            setInterval(() => { updateClock(); autoSkipCheck(); renderNav(); }, 30000);
-            setInterval(() => { updateClock(); }, 1000);
-            flashClock();
-        });
-    </script>
+<div id="app">
+ <div id="shell"><div class="login"><div class="lgc"><h1>成績ボード</h1><p class="small">読み込んでいます…</p></div></div></div>
+ <div class="sheet" id="sheet" aria-hidden="true"><div class="dim"></div><div class="bx" role="dialog" aria-modal="true" aria-label="ロジックの詳細"></div></div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MINUS='\u2212';
+const yen=v=>v==null||isNaN(v)?'—':(v>0?'+':v<0?MINUS:'±')+Math.abs(Math.round(v)).toLocaleString('ja-JP')+'円';
+const yenP=v=>v==null?'—':Math.round(v).toLocaleString('ja-JP')+'円';
+const pct=v=>v==null||isNaN(v)?'—':(+v).toFixed(1)+'%';
+const md=s=>s?(+s.slice(4,6))+'/'+(+s.slice(6,8)):'';
+const sgn=v=>v>0?'pos':v<0?'neg':'';
+const dirOf=r=>r==null?'':r>=100?'pos':'neg';
+const AR={pos:'<span class="ar" aria-hidden="true">▲</span>',neg:'<span class="ar" aria-hidden="true">▼</span>','':''};
+const MET={hit:'的中率',day:'日次勝率',week:'週次勝率',month:'月次勝率'};
+const PRED={yoshi:'yoshi',kai:'カイ',both:'両方'};
+const KIND={official:'了承済みの H1',roi1124:'11/24 の金額評価の中立',formula:'同じ式で作った中立',floor100:'損益分岐 100%'};
+const KEYNAME='kb-board-key';
+const sv=(p,w)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w||2.2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const IC={red:sv('<circle cx="12" cy="12" r="9.5"/><path d="M12 7v6M12 16.5v.5"/>'),
+ amber:sv('<path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.5M12 17.2v.3"/>'),
+ green:sv('<circle cx="12" cy="12" r="9.5"/><path d="m7.5 12.3 3 3 6-6.3"/>'),
+ wait:sv('<circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3 2"/>'),
+ zero:sv('<circle cx="12" cy="12" r="9.5"/><path d="M10 8.5v7M14 8.5v7"/>'),
+ mon:sv('<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
+ none:sv('<circle cx="12" cy="12" r="3"/>'),
+ judge:sv('<path d="M4 6h16M4 12h10M4 18h6"/><circle cx="18" cy="16" r="3"/>',1.8),
+ money:sv('<path d="M5 20V12M10 20V6M15 20v-9M20 20V9"/>',1.8)};
+IC.ok=IC.green;
+const ST={pass:'合格',review:'見直し割れ',stop:'停止割れ',pending:'まだ'};
+let E=null,D=null,LG=[],BY={},canStore=true;
+const state={view:'judge',gran:'day',basis:'now',sel:null,sheet:null};
+
+/* ---------- 合言葉・暗号 ---------- */
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const b64e=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
+async function decryptWith(key){
+ const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(E.iv)},key,b64d(E.ct));
+ const txt=await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+ return JSON.parse(txt);
+}
+async function deriveKey(pw){
+ const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64d(E.salt),iterations:E.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},true,['decrypt']);
+}
+function store(get,val){try{if(get)return localStorage.getItem(KEYNAME);if(val===null)localStorage.removeItem(KEYNAME);else localStorage.setItem(KEYNAME,val);return true}catch(e){canStore=false;return null}}
+async function tryStored(){
+ const s=store(true);if(!s)return false;
+ try{const k=await crypto.subtle.importKey('raw',b64d(s),'AES-GCM',false,['decrypt']);D=await decryptWith(k);return true}
+ catch(e){if(e&&e.name==='OperationError')store(false,null);return false}
+}
+function showLogin(msg){
+ D=null;closeSheet();
+ $('#shell').innerHTML=`<div class="login"><form class="lgc" id="lf" autocomplete="on">
+ <div class="mk">${sv('<path d="M6 3.5v8a6 6 0 0 0 12 0v-8"/><path d="M6 7.5h2M16 7.5h2"/>',2.6)}</div>
+ <h1>成績ボード</h1>
+ <div><label for="pw">合言葉</label><input id="pw" type="password" autocomplete="current-password" required></div>
+ <button type="submit" id="go">開く</button>
+ <div class="err" id="lerr" role="alert">${esc(msg||'')}</div>
+ <p class="note">この端末に鍵を覚えるので、次からは入れずに開きます。共用の端末では使わず、使ったら右上の「ログアウト」で忘れてください。</p>
+ ${canStore?'':'<p class="note">このブラウザは保存を許していないため（プライベートブラウズなど）、端末に覚えられません。開くたびに合言葉が要ります。</p>'}
+ </form></div>`;
+ $('#lf').onsubmit=async e=>{e.preventDefault();const b=$('#go');b.disabled=true;b.textContent='確かめています…';$('#lerr').textContent='';
+  try{const k=await deriveKey($('#pw').value);D=await decryptWith(k);const raw=await crypto.subtle.exportKey('raw',k);store(false,b64e(raw));start()}
+  catch(err){D=null;b.disabled=false;b.textContent='開く';$('#lerr').textContent=err&&err.name==='OperationError'?'合言葉が違います':'開けませんでした：'+(err&&err.message||err)}};
+}
+function logout(){store(false,null);showLogin('ログアウトしました（この端末の鍵を消しました）')}
+
+/* ---------- 判定 ---------- */
+function verdict(l){
+ const f=l.fwds||{},nf=f.n||0,df=f.active_days||0,rs=[],ln=l.line,u=l.unit;
+ if(!ln)rs.push({lv:'none',t:'見直しラインはまだ無い'});
+ else if(ln.status==='stale')rs.push({lv:'amber',t:'条件が変わったのでラインの判定を止めている（作り直しが必要）'});
+ const done=ln&&ln.status!=='stale'?ln.cps.filter(c=>c.reached):[],last=done[done.length-1];
+ if(last){
+  if(last.level==='stop')rs.push({lv:'red',t:`停止ライン割れ（${last.n}${u}目 ${pct(last.roi)}＜${pct(last.stop)}）`});
+  else if(last.level==='review')rs.push({lv:'red',t:`見直しライン割れ（${last.n}${u}目 ${pct(last.roi)}＜${pct(last.review)}）`});
+  else rs.push({lv:'ok',t:`チェック${done.length}回目 合格（${last.n}${u}目 ${pct(last.roi)}）`});
+ }
+ if(ln&&ln.status!=='stale'&&ln.now&&ln.roi_now!=null&&(!last||(ln.n_now>last.n&&last.level==='pass'))){
+  if(ln.roi_now<ln.now.stop)rs.push({lv:'amber',t:`今の位置が停止の目安より下（${pct(ln.roi_now)}＜${pct(ln.now.stop)}）`});
+  else if(ln.roi_now<ln.now.review)rs.push({lv:'amber',t:`今の位置が見直しの目安より下（${pct(ln.roi_now)}＜${pct(ln.now.review)}）`});
+ }
+ const t=l.target;
+ if(t&&t.metrics){
+  const vl=Object.entries(t.metrics).filter(([k,m])=>m.lamp==='vlow').map(([k])=>MET[k]);
+  const lo=Object.entries(t.metrics).filter(([k,m])=>m.lamp==='low').map(([k])=>MET[k]);
+  if(vl.length)rs.push({lv:'red',t:`${vl.join('・')}が目標を大きく下回る`});
+  if(lo.length)rs.push({lv:'amber',t:`${lo.join('・')}が目標を下回る`});
+ }
+ if(f.ci&&df>=8&&f.ci[1]<100)rs.push({lv:'amber',t:'95%区間が100%未満'});
+ if(ln&&ln.thin)rs.push({lv:'none',t:'ラインの材料が少ない'});
+ let lv;
+ if(l.group==='mon')lv='mon';
+ else if(!l.stake_now)lv='zero';
+ else if(nf<30||df<4)lv='wait';
+ else if(rs.some(x=>x.lv==='red'))lv='red';
+ else if(rs.some(x=>x.lv==='amber'))lv='amber';
+ else lv='green';
+ return{lv,rs};
+}
+const LVNAME={red:'要判断',amber:'注意',green:'順調',wait:'計測中',zero:'0円・計測だけ',mon:'モニタ'};
+const LVLEAD={red:'止める・額を下げる・データを確かめる、のどれかを決める',amber:'次の週次まで様子を見る。続けば見直す',green:'今のまま',wait:'条件確定後の点数が少なく、まだ判断しない（30点と4開催日まで）',zero:'今は0円。判定と記録は続く。戻すかどうかの目で見る',mon:'購入しない（◎*複勝だけ L3 が100円で参考に買う）'};
+const pill=lv=>`<span class="pill ${lv}">${IC[lv]}${LVNAME[lv]}</span>`;
+
+/* ---------- 共通の部品 ---------- */
+function amtText(l){
+ if(l.group==='mon')return l.stake_now?`${l.stake_now}円/${l.unit}（参考）`:'買わない';
+ if(!l.stake_now)return '0円・計測だけ';
+ return `${l.stake_now.toLocaleString()}円/${l.unit}${l.key.startsWith('tev95b')?'（上乗せ）':''}`;
+}
+function ciBar(l){
+ const f=l.fwds||{},MAX=250,x=v=>Math.max(0,Math.min(100,v/MAX*100)),nl=l.line&&l.line.status!=='stale'?l.line.now:null,h=x(100);
+ let s=`<div class="ci" aria-hidden="true"><div class="tr"><i class="zb" style="width:${h}%"></i><i class="zg"></i></div><span class="c100" style="left:${h}%"></span><span class="c1l" style="left:${h}%">100%</span>`;
+ if(nl)s+=`<span class="tk rv" style="left:${x(nl.review)}%"></span><span class="tk st" style="left:${x(nl.stop)}%"></span>`;
+ if(f.ci)s+=`<span class="rg" style="left:${x(f.ci[0])}%;width:${Math.max(1,x(f.ci[1])-x(f.ci[0]))}%"></span>`;
+ if(f.roi!=null)s+=`<span class="dt ${dirOf(f.roi)}" style="left:${x(f.roi)}%"></span>`;
+ return s+`</div><div class="cl"><span>${f.ci?`95%区間 ${f.ci[0].toFixed(0)}〜${f.ci[1].toFixed(0)}%`:'区間はまだ出せない'}</span><span>${nl?`<i class="lk rv"></i>見直し ${nl.review.toFixed(0)}%<i class="lk st"></i>停止 ${nl.stop.toFixed(0)}%`:'ラインの目安はまだ'}</span></div>`;
+}
+function progText(l){
+ const ln=l.line;
+ if(!ln)return '<div class="pg">見直しラインはまだ無い</div>';
+ if(ln.next==null)return '<div class="pg">チェックはすべて終わり</div>';
+ const c=ln.cps[ln.next],w=Math.min(100,ln.n_now/c.n*100);
+ return `<div class="pg"><div class="t"><span>次のチェック ${c.n.toLocaleString()}${esc(l.unit)} まで あと${ln.remaining.toLocaleString()}</span><span>${md(c.eta)}頃・${ln.next+1}/4回目</span></div><i><s style="width:${w}%"></s></i></div>`;
+}
+function plOf(l){const f=l.fwds||{};return f.pl==null?null:l.stake_now?f.pl*l.stake_now/100:f.pl}
+function card(l){
+ const v=BY[l.key],f=l.fwds||{},pl=plOf(l),d=dirOf(f.roi);
+ const rs=v.rs.filter(x=>x.lv==='red'||x.lv==='amber'||(x.lv==='ok'&&(v.lv==='green'||v.lv==='mon'))).slice(0,3);
+ return `<div class="card ${v.lv}" role="button" tabindex="0" data-k="${esc(l.key)}" aria-label="${esc(l.name)}の詳細を開く">
+ <div class="ch"><span class="nm">${esc(l.name)}</span>${pill(v.lv)}</div>
+ <div class="cs"><span class="tag">${esc(PRED[l.pred]||'')}</span><span>${esc(amtText(l))}</span><span>条件確定後 ${md(l.fwd)}〜・${(f.n||0).toLocaleString()}${esc(l.unit)}・${f.active_days||0}日</span></div>
+ <div class="kp"><span class="roi ${d}">${AR[d]}${f.roi==null?'—':f.roi.toFixed(1)}<small>%</small></span><span class="pl ${sgn(pl)}">${yen(pl)}<small>${l.stake_now?'今の額で':'1点100円で'}</small></span></div>
+ ${ciBar(l)}${rs.length?`<ul class="rs">${rs.map(x=>`<li class="${x.lv}">${IC[x.lv]}<span>${esc(x.t)}</span></li>`).join('')}</ul>`:''}${progText(l)}</div>`;
+}
+function topbar(title){
+ const m=D.meta,ok=m.checks_ok===m.checks_n;
+ return `<header class="top"><div class="in"><h1>${title}</h1>
+ <span class="seg dtabs" role="group" aria-label="画面の切り替え"><button type="button" data-v="judge" aria-pressed="${state.view==='judge'}">判断</button><button type="button" data-v="money" aria-pressed="${state.view==='money'}">収支</button></span>
+ <span class="upd">${esc(m.generated_label.replace(/^\d{4}\//,'').replace(/\(.\)/,''))} 更新</span><span class="chk${ok?'':' ng'}">${ok?IC.green:IC.red}点検 ${m.checks_ok}/${m.checks_n}</span><button type="button" class="out" id="logout">ログアウト</button></div></header>`;
+}
+function tabbar(){return `<nav class="tb" aria-label="画面の切り替え"><button type="button" data-v="judge" aria-current="${state.view==='judge'?'page':'false'}">${IC.judge}判断</button><button type="button" data-v="money" aria-current="${state.view==='money'?'page':'false'}">${IC.money}収支</button></nav>`}
+
+/* ---------- 判断 ---------- */
+function renderJudge(){
+ const g={red:[],amber:[],green:[],wait:[],zero:[],mon:[]};
+ for(const l of LG)g[BY[l.key].lv].push(l);
+ const zRed=l=>BY[l.key].rs.some(x=>x.lv==='red');
+ g.zero.sort((a,b)=>zRed(b)-zRed(a));
+ const zr=g.zero.filter(zRed);
+ const buy=LG.filter(l=>l.group==='buy'&&l.stake_now&&l.fwds&&l.fwds.roi!=null);
+ const np=buy.filter(l=>l.fwds.roi>=100).length;
+ let h='<div class="tiles">'+['red','amber','green','wait'].map(k=>`<a href="#judge" class="tile ${g[k].length?k:'none'}" data-jump="${k}"><span class="l">${IC[k]}${LVNAME[k]}</span><b>${g[k].length}</b></a>`).join('')+'</div>';
+ h+=`<div class="pm"><span>購入中 ${buy.length}本の条件確定後</span><span class="pos">▲ プラス<b>${np}</b>本</span><span class="neg">▼ マイナス<b>${buy.length-np}</b>本</span></div>`;
+ if(zr.length)h+=`<a class="zal" href="#judge" data-jump="zero">${IC.red}<span><b>0円・計測だけ</b>のうち ${zr.map(l=>esc(l.name)+'（'+esc(BY[l.key].rs.find(x=>x.lv==='red').t.replace(/（.*$/,''))+'）').join('、')}</span><i aria-hidden="true">›</i></a>`;
+ for(const k of ['red','amber','green','wait','zero']){
+  if(!g[k].length)continue;
+  h+=`<div class="sec ${k}" id="j-${k}"><h2>${IC[k]}${LVNAME[k]}<span class="c">${g[k].length}本</span></h2><p>${LVLEAD[k]}</p></div><div class="cards">${g[k].map(card).join('')}</div>`;
+ }
+ h+=`<details class="more"><summary>モニタ（購入しない）${g.mon.length}本</summary><div class="cards">${g.mon.map(card).join('')}</div></details>`;
+ h+=`<p class="foot">数字は条件確定後（各ロジックの条件を決めた後の日だけ）。円は今の額で換算、0円のロジックは1点100円。見直しラインは固定の値で、作り直すのはロジックや条件を変えたときだけ。カードを押すと詳細が開きます。</p>`;
+ return h;
+}
+
+/* ---------- 収支 ---------- */
+function stakeOf(l){if(!(l.group==='buy'||l.key==='maru_fuku'))return 0;return state.basis==='now'?(l.stake_now||0):100}
+function pidOf(day){return state.gran==='day'?day:state.gran==='week'?D.week_of[day]:day.slice(0,6)}
+function plabel(p,long){
+ if(state.gran==='day')return long?D.day_label[p]:md(p);
+ if(state.gran==='week')return long?D.week_label[p]+'の週':md(p);
+ return long?`${p.slice(0,4)}年${+p.slice(4)}月`:(+p.slice(4))+'月';
+}
+function aggregate(){
+ const per={},order=[],byLogic={};let started=false;
+ D.days.forEach((day,i)=>{
+  let any=false,core=false;const rows=[];
+  for(const l of LG){const st=stakeOf(l);if(!st||day<l.fwd)continue;const s=D.series[l.key];if(s.n[i]==null)continue;any=true;if(l.group==='buy')core=true;rows.push([l,st,s.n[i],s.h[i]||0,s.pay[i]])}
+  if(core)started=true;if(!any||!started)return;
+  const p=pidOf(day);if(!per[p]){per[p]={inv:0,pay:0,n:0,h:0,days:0};order.push(p);byLogic[p]={}}
+  const a=per[p];a.days++;
+  for(const [l,st,n,hh,pay] of rows){const inv=n*st,py=pay*st/100;a.inv+=inv;a.pay+=py;a.n+=n;a.h+=hh;const b=byLogic[p][l.key]||(byLogic[p][l.key]={inv:0,pay:0,n:0,h:0});b.inv+=inv;b.pay+=py;b.n+=n;b.h+=hh}
+ });
+ return{per,order,byLogic};
+}
+function zeroAt100(p){
+ const out={};D.days.forEach((day,i)=>{if(pidOf(day)!==p)return;for(const l of LG){if(l.group!=='buy'||l.stake_now||day<l.fwd)continue;const s=D.series[l.key];if(s.n[i]==null)continue;const b=out[l.key]||(out[l.key]={inv:0,pay:0,n:0,h:0});b.inv+=s.n[i]*100;b.pay+=s.pay[i];b.n+=s.n[i];b.h+=s.h[i]||0}});return out}
+let AGG=null;
+function renderMoney(){
+ const A=AGG=aggregate(),ps=A.order;
+ if(!state.sel||!A.per[state.sel])state.sel=ps[ps.length-1];
+ const p=state.sel,a=A.per[p],ix=ps.indexOf(p),v=a.pay-a.inv,d=sgn(v);
+ let h=`<div class="ctl"><span class="seg" role="group" aria-label="期間の単位">${[['day','日'],['week','週'],['month','月']].map(([k,t])=>`<button type="button" data-g="${k}" aria-pressed="${state.gran===k}">${t}</button>`).join('')}</span>
+ <span class="seg" role="group" aria-label="額">${[['now','今の額'],['100','1点100円']].map(([k,t])=>`<button type="button" data-b="${k}" aria-pressed="${state.basis===k}">${t}</button>`).join('')}</span></div>`;
+ h+=`<div class="bars"><div class="lg"><span>${state.gran==='day'?'開催日':state.gran==='week'?'週（水〜火）':'月'}ごとの収支</span><span>棒を押すとその期間</span></div><div class="sc" id="m-bars"><svg id="m-svg" height="156" role="img" aria-label="期間ごとの収支の棒。押すとその期間を選ぶ"></svg></div></div>`;
+ h+=`<div class="mgrid"><div><div class="hero ${d}"><div class="tp"><span class="lab">${esc(plabel(p,true))}${state.gran!=='day'?`（${a.days}開催日）`:''}</span><button type="button" class="nav" data-step="-1" aria-label="前の期間" ${ix<=0?'disabled':''}>‹</button><button type="button" class="nav" data-step="1" aria-label="次の期間" ${ix>=ps.length-1?'disabled':''}>›</button></div>
+ <div class="big ${d}">${AR[d]||''}${yen(v)}</div>
+ <div class="st4"><div><span>投資</span><b>${yenP(a.inv)}</b></div><div><span>払戻</span><b>${yenP(a.pay)}</b></div><div><span>回収率</span><b class="${dirOf(a.inv?a.pay/a.inv*100:null)}">${pct(a.inv?a.pay/a.inv*100:null)}</b></div><div><span>的中</span><b>${a.h}/${a.n.toLocaleString()}</b></div></div></div>`;
+ const rows=Object.entries(A.byLogic[p]).map(([k,b])=>({l:LG.find(z=>z.key===k),b,v:b.pay-b.inv})).sort((x,y)=>y.v-x.v);
+ let zr=[];if(state.basis==='now'){const z=zeroAt100(p);zr=Object.entries(z).map(([k,b])=>({l:LG.find(q=>q.key===k),b,v:b.pay-b.inv})).sort((x,y)=>y.v-x.v)}
+ const mx=Math.max(1,...rows.map(r=>Math.abs(r.v)),...zr.map(r=>Math.abs(r.v)));
+ const row=(l,b,v,gz)=>`<button type="button" class="row" data-k="${esc(l.key)}"><span class="nm">${esc(l.name)}<small>的中 ${b.h}/${b.n}${esc(l.unit)}${gz?'・1点100円なら':state.basis==='now'?'・'+esc(amtText(l)):''}</small></span><div class="dv ${gz?'g':''}"><span class="${v>=0?'p':'q'}" style="width:${Math.abs(v)/mx*50}%"></span></div><span class="v ${gz?'sub':sgn(v)}">${yen(v)}</span></button>`;
+ h+=`<div class="box"><h2>ロジック別</h2><p class="ld">${state.basis==='now'?'今の額で換算':'1点100円'}・各ロジックは条件確定の後の日だけ</p>${rows.map(r=>row(r.l,r.b,r.v,false)).join('')||'<p class="sub">この期間は買い目なし</p>'}${zr.length?`<details class="zr"><summary>0円にしたロジック ${zr.length}本（1点100円なら）</summary>${zr.map(r=>row(r.l,r.b,r.v,true)).join('')}</details>`:''}</div></div>`;
+ let cum=0,peak=0,mdd=0,inv=0,pay=0,days=0;const pts=ps.map(q=>{const x=A.per[q];cum+=x.pay-x.inv;inv+=x.inv;pay+=x.pay;days+=x.days;peak=Math.max(peak,cum);mdd=Math.min(mdd,cum-peak);return{p:q,cum}});
+ h+=`<div><div class="box"><h2>累計</h2><p class="ld">${esc(plabel(ps[0],true))}から <b class="${sgn(cum)}">${yen(cum)}</b>（回収率 ${pct(inv?pay/inv*100:null)}・${days}開催日）。最大の落ち込み ${yen(mdd)}</p><svg class="chart" id="m-cum" height="170" role="img" aria-label="累計収支の線。押すとその期間を選ぶ"></svg></div></div></div>`;
+ h+=`<p class="foot">過去の日も今の額で換算しています（その日に実際に買った額ではありません）。単勝くん改は上乗せの分だけ。</p>`;
+ return {h,after:()=>{drawBars(A,ps,p);drawCum(pts,p)}};
+}
+function drawBars(A,ps,sel){
+ const wrap=$('#m-bars'),svg=$('#m-svg');if(!svg)return;
+ const avail=wrap.clientWidth,bw=Math.max(16,Math.min(state.gran==='month'?90:44,avail/ps.length)),W=Math.max(avail,bw*ps.length),H=156,T=20,B=22,mid=T+(H-T-B)/2;
+ const vals=ps.map(p=>A.per[p].pay-A.per[p].inv),mx=Math.max(1,...vals.map(Math.abs));
+ const Y=v=>mid-v/mx*((H-T-B)/2);
+ let s='';const labs=[];
+ const every=Math.ceil(ps.length/Math.max(1,Math.floor(W/46)));
+ ps.forEach((p,i)=>{const v=vals[i],x=i*bw,on=p===sel;const y0=Math.min(Y(v),mid),hh=Math.max(2,Math.abs(Y(v)-mid));
+  if(on)s+=`<rect x="${x+1}" y="${T-14}" width="${bw-2}" height="${H-T-B+14}" rx="6" style="fill:var(--panel2)"/>`;
+  s+=`<rect data-p="${p}" x="${x+bw*.2}" y="${y0}" width="${bw*.6}" height="${hh}" rx="2" style="fill:var(--${v>=0?'good':'bad'})"/>`;
+  s+=`<rect data-p="${p}" x="${x}" y="0" width="${bw}" height="${H}" fill="transparent" style="cursor:pointer"/>`;
+  if(on||i%every===0||i===ps.length-1)labs.push({x:x+bw/2,p,on,pri:on?2:i===ps.length-1?1:0});
+  if(on){const tx=Math.min(W-2,Math.max(2,x+bw/2)),an=x+bw/2<24?'start':x+bw/2>W-24?'end':'middle';s+=`<text x="${tx}" y="${T-4}" font-size="12" font-weight="700" text-anchor="${an}" style="fill:var(--${v>=0?'good':'bad'})">${v>=0?'+':MINUS}${(Math.abs(v)/1000).toFixed(1)}千</text>`}});
+ s=`<line x1="0" x2="${W}" y1="${mid}" y2="${mid}" style="stroke:var(--mute)"/>`+s;
+ const put=[];for(const q of labs.sort((a,b)=>b.pri-a.pri)){if(put.some(r=>Math.abs(r.x-q.x)<42))continue;put.push(q);const anc=q.x<20?'start':q.x>W-20?'end':'middle';s+=`<text x="${anc==='start'?0:anc==='end'?W:q.x}" y="${H-5}" font-size="12" text-anchor="${anc}" font-weight="${q.on?700:400}" style="fill:var(--${q.on?'ink':'sub'})">${esc(plabel(q.p))}</text>`}
+ svg.setAttribute('width',W);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=s;
+ const si=ps.indexOf(sel)*bw;if(si<wrap.scrollLeft||si>wrap.scrollLeft+avail-bw)wrap.scrollLeft=Math.max(0,si-avail/2);
+}
+function drawCum(pts,sel){
+ const svg=$('#m-cum');if(!svg||!pts.length)return;
+ const W=svg.clientWidth||340,H=170,T=10,B=22,L=46,R=8;
+ const ys=pts.map(p=>p.cum),mn=Math.min(0,...ys),mx=Math.max(0,...ys);
+ const X=i=>L+(W-L-R)*(pts.length===1?.5:i/(pts.length-1)),Y=v=>T+(H-T-B)*(mx-v)/((mx-mn)||1),y0=Y(0);
+ let s='';const si=pts.findIndex(p=>p.p===sel);
+ const step=Math.pow(10,Math.floor(Math.log10((mx-mn)||1)));const st=(mx-mn)/step>4?step:step/2;
+ for(let v=Math.ceil(mn/st)*st;v<=mx;v+=st)s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--line)"/><text x="${L-6}" y="${Y(v)+4}" font-size="12" text-anchor="end" style="fill:var(--sub)">${v===0?'0':(v/10000).toFixed(Math.abs(v)%10000?1:0)+'万'}</text>`;
+ const line=pts.map((p,i)=>X(i)+','+Y(p.cum)).join(' ');
+ const area=`M${X(0)},${y0} L${line.replace(/ /g,' L')} L${X(pts.length-1)},${y0} Z`;
+ s+=`<defs><clipPath id="cu"><rect x="0" y="0" width="${W}" height="${y0}"/></clipPath><clipPath id="cd"><rect x="0" y="${y0}" width="${W}" height="${H-y0}"/></clipPath></defs>`;
+ s+=`<path d="${area}" clip-path="url(#cu)" style="fill:var(--zg)"/><path d="${area}" clip-path="url(#cd)" style="fill:var(--zb)"/>`;
+ s+=`<line x1="${L}" x2="${W-R}" y1="${y0}" y2="${y0}" style="stroke:var(--mute)"/>`;
+ if(si>=0)s+=`<line x1="${X(si)}" x2="${X(si)}" y1="${T}" y2="${H-B}" style="stroke:var(--sub)" stroke-dasharray="3 3"/>`;
+ s+=`<polyline fill="none" stroke-width="2" stroke-linejoin="round" points="${line}" style="stroke:var(--ink)"/>`;
+ if(si>=0)s+=`<circle cx="${X(si)}" cy="${Y(pts[si].cum)}" r="5" stroke-width="2.5" style="fill:var(--${pts[si].cum>=0?'good':'bad'});stroke:var(--panel)"/>`;
+ s+=`<text x="${L}" y="${H-5}" font-size="12" style="fill:var(--sub)">${esc(plabel(pts[0].p))}</text><text x="${W-R}" y="${H-5}" font-size="12" text-anchor="end" style="fill:var(--sub)">${esc(plabel(pts[pts.length-1].p))}</text>`;
+ s+=`<rect x="${L}" y="0" width="${W-L-R}" height="${H}" fill="transparent" style="cursor:pointer" id="cum-hit"/>`;
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=s;
+ svg.querySelector('#cum-hit').onclick=e=>{const r=svg.getBoundingClientRect(),xx=(e.clientX-r.left)*W/r.width;let bi=0,bd=1e9;pts.forEach((p,i)=>{const dd=Math.abs(X(i)-xx);if(dd<bd){bd=dd;bi=i}});state.sel=pts[bi].p;render()};
+}
+
+/* ---------- 詳細の窓 ---------- */
+function closeSheet(){const o=$('#sheet');if(!o)return;o.classList.remove('on');o.setAttribute('aria-hidden','true');state.sheet=null}
+function cpTable(l,cps){
+ return `<div class="scroll"><table class="tbl"><thead><tr><th>チェック</th><th>見直し</th><th>停止</th><th>結果・時期</th></tr></thead><tbody>${cps.map((c,i)=>`<tr><td>${i+1}回目 ${c.n.toLocaleString()}${esc(l.unit)}</td><td class="n">${pct(c.review)}</td><td class="n">${pct(c.stop)}</td><td class="n">${c.reached?`${pct(c.roi)} ${c.level==='stop'?'<span class="mini red">停止</span>':c.level==='review'?'<span class="mini red">見直し</span>':'<span class="mini ok">合格</span>'}`:(c.eta?md(c.eta)+'頃':'—')}</td></tr>`).join('')}</tbody></table></div>`;
+}
+const rule=r=>esc(r).replace(/&lt;(\/?)b&gt;/g,'<$1b>');
+function openSheet(key){
+ const l=LG.find(z=>z.key===key),v=BY[key],f=l.fwds||{},a=l.all||{},ln=l.line,sh=$('#sheet'),bx=sh.querySelector('.bx');
+ sh.classList.toggle('side',$('#shell').clientWidth>=760);
+ const pl=plOf(l),d=dirOf(f.roi);
+ let h=`<div class="sh"><div class="grab"></div><div class="r"><b>${esc(l.name)}</b>${pill(v.lv)}<button type="button" class="x" aria-label="閉じる">✕</button></div></div>`;
+ h+=`<div class="sp"><div class="cs"><span class="tag">${esc(PRED[l.pred]||'')}</span><span>${esc(amtText(l))}</span><span>${esc(l.kind)}</span></div>${v.rs.length?`<ul class="rs">${v.rs.map(x=>`<li class="${x.lv}">${IC[x.lv]}<span>${esc(x.t)}</span></li>`).join('')}</ul>`:''}</div>`;
+ h+=`<div class="two"><div class="${d}"><span>条件確定後（${md(l.fwd)}〜）</span><b class="roi ${d}">${AR[d]}${pct(f.roi)}</b><span>${(f.n||0).toLocaleString()}${esc(l.unit)}・的中 ${f.hits||0}<br>95%区間 ${f.ci?f.ci[0]+'〜'+f.ci[1]+'%':'—'}<br><b class="${sgn(pl)}">${yen(pl)}</b>（${l.stake_now?'今の額':'1点100円'}）</span></div>
+ <div><span>全期間（${md(l.start)}〜）条件を選んだ期間を含む</span><b class="roi sub">${pct(a.roi)}</b><span>${(a.n||0).toLocaleString()}${esc(l.unit)}・的中 ${a.hits||0}<br>95%区間 ${a.ci?a.ci[0]+'〜'+a.ci[1]+'%':'—'}<br>${yen(a.pl)}（1点100円）</span></div></div>`;
+ if(ln){h+=`<div class="box"><h2>回収率の道筋と見直しライン</h2><p class="ld">横＝条件確定後の点数、縦＝そこまでの累計回収率。<span style="color:var(--warn)">黄＝見直し</span>・<span style="color:var(--bad)">赤＝停止</span>・点＝4回のチェック</p><svg class="chart" id="sh-fun" height="230" role="img" aria-label="累計回収率の道筋と見直しライン"></svg></div>`;
+ h+=`<div class="box"><h2>見直しライン</h2><p class="ld">H1 ${pct(ln.h1)}（${esc(KIND[ln.kind]||ln.src||'')}）・最終 ${ln.n_final.toLocaleString()}${esc(l.unit)}${ln.capped?'（1年の上限）':''}・分布は ${md(ln.win_from)}〜の ${ln.pool.races.toLocaleString()}レース・的中 ${ln.pool.hits}${ln.thin?'（材料が少ない）':''}</p>${cpTable(l,ln.cps)}<p class="small">H1 どおりの実力でも見直しに20%・停止に5%の確率でかかる。控除率どおり（${pct(ln.h0)}）なら停止に ${Math.round(ln.power_stop_h0*100)}%、損益分岐（100%）なら ${Math.round(ln.p_stop_at100*100)}%。</p></div>`}
+ else h+=`<div class="box"><h2>見直しライン</h2><p class="ld">まだ決めていません。</p></div>`;
+ const wk=l.weekly.slice(0,12).reverse(),wm=Math.max(1,...wk.map(w=>Math.abs(w[2]&&w[2].pl||0)));
+ h+=`<div class="box"><h2>週ごとの収支（1点100円）</h2><div class="wk">${wk.map(w=>{const c=w[2],ok=c&&c.st==='ok',x=ok?c.pl:0;return `<div><span class="n ${ok&&c.n?sgn(x):''}">${ok?(c.n?Math.round(c.roi)+'%':'0点'):'—'}</span><s style="height:${Math.abs(x)/wm*72+2}px;background:var(--${!ok||!c.n?'line':x>=0?'good':'bad'});opacity:${w[0]>=l.fwd?1:.35}"></s><span>${esc(md(w[0]))}</span></div>`}).join('')}</div><p class="small">薄い棒＝条件確定より前の週。日付は週（水〜火）のはじめ</p></div>`;
+ if(l.target&&l.target.metrics)h+=`<div class="box"><h2>目標値（検証期間の値）と実績</h2><div class="scroll"><table class="tbl"><thead><tr><th>指標</th><th>実績</th><th>目標</th><th>判定</th></tr></thead><tbody>${Object.entries(l.target.metrics).map(([k,m])=>`<tr><td>${MET[k]}</td><td class="n">${pct(m.rate)}</td><td class="n">${pct(m.target)}</td><td>${m.lamp==='vlow'?'<span class="mini red">大きく下回る</span>':m.lamp==='low'?'<span class="mini amber">下回る</span>':m.lamp==='ok'?'<span class="mini ok">目標以上</span>':'<span class="mini ghost">想定の範囲</span>'}</td></tr>`).join('')}</tbody></table></div></div>`;
+ h+=`<details class="more" style="margin:12px 16px 24px"><summary>選び方と注記</summary><ul class="rules">${l.rules.map(r=>`<li>${rule(r)}</li>`).join('')}${l.notes.map(r=>`<li class="sub">${esc(r)}</li>`).join('')}</ul></details>`;
+ bx.innerHTML=h;sh.classList.add('on');sh.setAttribute('aria-hidden','false');bx.scrollTop=0;
+ bx.querySelector('.x').onclick=closeSheet;sh.querySelector('.dim').onclick=closeSheet;
+ state.sheet={key};if(ln)drawFunnel(bx.querySelector('#sh-fun'),l);bx.querySelector('.x').focus({preventScroll:true});
+}
+function drawFunnel(svg,l){
+ if(!svg)return;const p=l.fpath||[],ln=l.line;
+ const W=svg.clientWidth||340,H=230,L=42,R=12,T=14,B=24;
+ let nmax=Math.max(10,...p.map(x=>x[0]));const nxt=ln.next!=null?ln.cps[ln.next].n:ln.n_final;nmax=Math.max(nmax,Math.min(nxt,ln.n_final));
+ const ymax=Math.max(200,Math.min(400,Math.ceil(Math.max(...p.map(x=>x[1]),120)/50)*50));
+ const X=n=>L+(W-L-R)*Math.min(n,nmax)/nmax,Y=v=>T+(H-T-B)*(1-Math.max(0,Math.min(v,ymax))/ymax);
+ let s=`<rect x="${L}" y="${Y(ymax)}" width="${W-L-R}" height="${Y(100)-Y(ymax)}" style="fill:var(--zg)" opacity=".45"/><rect x="${L}" y="${Y(100)}" width="${W-L-R}" height="${Y(0)-Y(100)}" style="fill:var(--zb)" opacity=".45"/>`;
+ for(let v=0;v<=ymax;v+=50)s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--line)"/><text x="${L-5}" y="${Y(v)+4}" font-size="12" text-anchor="end" style="fill:var(--sub)">${v}%</text>`;
+ s+=`<line x1="${L}" x2="${W-R}" y1="${Y(100)}" y2="${Y(100)}" stroke-dasharray="4 3" style="stroke:var(--sub)"/>`;
+ const cv=ln.curve.filter(c=>c[0]<=nmax*1.0001);
+ if(cv.length>1)s+=`<polyline fill="none" stroke-width="2" points="${cv.map(c=>X(c[0])+','+Y(c[1])).join(' ')}" style="stroke:var(--warn)"/><polyline fill="none" stroke-width="2" points="${cv.map(c=>X(c[0])+','+Y(c[2])).join(' ')}" style="stroke:var(--bad)"/>`;
+ if(p.length)s+=`<polyline fill="none" stroke-width="2.2" stroke-linejoin="round" points="${p.map(x=>X(x[0])+','+Y(x[1])).join(' ')}" style="stroke:var(--ink)"/>`;
+ for(const c of ln.cps){if(c.n>nmax)continue;const xx=X(c.n),col=c.reached?(c.level==='pass'?'var(--good)':'var(--bad)'):'var(--bg)';
+  s+=`<circle cx="${xx}" cy="${Y(c.reached?c.roi:c.review)}" r="5" stroke-width="1.6" style="fill:${col};stroke:var(--ink)"/>`+(c.reached?'':`<text x="${xx}" y="${Y(c.review)-9}" font-size="12" text-anchor="${xx>W-40?'end':'middle'}" style="fill:var(--sub)">${c.eta?md(c.eta)+'頃':''}</text>`)}
+ if(p.length){const q=p[p.length-1];s+=`<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="5" stroke-width="2.5" style="fill:var(--${q[1]>=100?'good':'bad'});stroke:var(--panel)"/>`}
+ s+=`<text x="${L}" y="${H-6}" font-size="12" style="fill:var(--sub)">0</text><text x="${W-R}" y="${H-6}" font-size="12" text-anchor="end" style="fill:var(--sub)">${nmax.toLocaleString()}${esc(l.unit)}</text>`;
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=s;
+}
+
+/* ---------- 画面の切り替え ---------- */
+function start(){LG=D.logics;BY={};for(const l of LG)BY[l.key]=verdict(l);render()}
+function render(){
+ if(!D){showLogin();return}
+ const sh=$('#shell');
+ if(state.view==='money'){sh.innerHTML=topbar('収支')+'<main id="view"></main>'+tabbar();const r=renderMoney();$('#view').innerHTML=r.h;r.after()}
+ else{sh.innerHTML=topbar('判断')+`<main id="view">${renderJudge()}</main>`+tabbar()}
+ $('#logout').onclick=logout;
+ for(const b of sh.querySelectorAll('[data-v]'))b.onclick=()=>{location.hash=b.dataset.v};
+ for(const b of sh.querySelectorAll('[data-g]'))b.onclick=()=>{state.gran=b.dataset.g;state.sel=null;render()};
+ for(const b of sh.querySelectorAll('[data-b]'))b.onclick=()=>{state.basis=b.dataset.b;render()};
+ for(const b of sh.querySelectorAll('[data-step]'))b.onclick=()=>{const A=aggregate().order,i=A.indexOf(state.sel)+(+b.dataset.step);if(A[i]){state.sel=A[i];render()}};
+ for(const a of sh.querySelectorAll('[data-jump]'))a.onclick=e=>{e.preventDefault();const t=$('#j-'+a.dataset.jump);t&&t.scrollIntoView({block:'start'})};
+ const svg=$('#m-svg');if(svg)svg.addEventListener('click',e=>{const t=e.target.closest('[data-p]');if(t){state.sel=t.dataset.p;render()}});
+}
+function show(){
+ const v=(location.hash||'#judge').slice(1);
+ state.view=v==='money'?'money':'judge';
+ closeSheet();render();
+ if(document.body.classList.contains('pv'))$('#shell').scrollTop=0;else scrollTo(0,0);
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-k]');if(!t||!D||!t.closest('#shell'))return;openSheet(t.dataset.k)});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&state.sheet){closeSheet();return}
+ const t=e.target.closest&&e.target.closest('.card[data-k]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openSheet(t.dataset.k)}});
+addEventListener('hashchange',show);
+const pvb=$('#pvb');
+function setPv(on){if(!pvb)return;document.body.classList.toggle('pv',on);pvb.setAttribute('aria-pressed',on);pvb.textContent=on?'全体の幅に戻す':'スマホ幅で見る（確認用）';try{localStorage.setItem('kb-pv',on?'1':'0')}catch(e){}}
+if(pvb)pvb.onclick=()=>{setPv(!document.body.classList.contains('pv'));const k=state.sheet&&state.sheet.key;closeSheet();render();if(k)openSheet(k)};
+let rt,lastW=0;const ro=new ResizeObserver(es=>{const w=Math.round(es[0].contentRect.width);if(w===lastW)return;lastW=w;clearTimeout(rt);rt=setTimeout(()=>{if(D){const k=state.sheet&&state.sheet.key;render();if(k)openSheet(k)}},150)});
+
+fetch('data.enc.json',{cache:'no-store'}).then(r=>r.json()).then(async j=>{
+ E=j;try{if(localStorage.getItem('kb-pv')==='1')setPv(true)}catch(e){}
+ if(!(window.crypto&&crypto.subtle&&window.DecompressionStream)){$('#shell').innerHTML='<p class="foot">このブラウザでは開けません（WebCrypto か DecompressionStream が無い）。</p>';return}
+ if(await tryStored())start();
+ show();ro.observe($('#shell'));
+}).catch(e=>{$('#shell').innerHTML='<p class="foot">データを読み込めませんでした：'+esc(e)+'</p>'});
+}
+</script>
 </body>
-
 </html>
