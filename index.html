@@ -74,6 +74,8 @@ body.pv #shell{height:100%;min-height:0;overflow-y:auto}
 .sec{padding:22px 16px 8px;scroll-margin-top:60px}
 .sec h2{display:flex;align-items:center;gap:7px;margin:0;font-size:17px;line-height:1.3}
 .sec h2 .c{font:600 14px var(--tab);color:var(--sub);margin-left:2px}
+.sec.buy h2{color:var(--ink)}
+.card[id]{scroll-margin-top:64px}
 .sec.red h2{color:var(--bad)}.sec.amber h2{color:var(--warn)}.sec.green h2{color:var(--good)}.sec.wait h2,.sec.zero h2{color:var(--sub)}
 .sec p{margin:3px 0 0;font-size:13px;color:var(--sub)}
 .cards{display:grid;gap:10px;padding:0 16px}
@@ -273,7 +275,7 @@ const IC={red:sv('<circle cx="12" cy="12" r="9.5"/><path d="M12 7v6M12 16.5v.5"/
 IC.ok=IC.green;
 const ST={pass:'合格',review:'見直し割れ',stop:'停止割れ',pending:'まだ'};
 let E=null,D=null,LG=[],BY={},canStore=true;
-const state={view:'judge',gran:'day',basis:'now',sel:null,sheet:null};
+const state={view:'judge',gran:'day',basis:'now',sel:null,sheet:null,order:'status'};
 
 /* ---------- 合言葉・暗号 ---------- */
 const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -369,10 +371,10 @@ function progText(l){
  return `<div class="pg"><div class="t"><span>次のチェック ${c.n.toLocaleString()}${esc(l.unit)} まで あと${ln.remaining.toLocaleString()}</span><span>${md(c.eta)}頃・${ln.next+1}/4回目</span></div><i><s style="width:${w}%"></s></i></div>`;
 }
 function plOf(l){const f=l.fwds||{};return f.pl==null?null:l.stake_now?f.pl*l.stake_now/100:f.pl}
-function card(l){
+function card(l,id){
  const v=BY[l.key],f=l.fwds||{},pl=plOf(l),d=dirOf(f.roi);
  const rs=v.rs.filter(x=>x.lv==='red'||x.lv==='amber'||(x.lv==='ok'&&(v.lv==='green'||v.lv==='mon'))).slice(0,3);
- return `<div class="card ${v.lv}" role="button" tabindex="0" data-k="${esc(l.key)}" aria-label="${esc(l.name)}の詳細を開く">
+ return `<div class="card ${v.lv}"${id?` id="${id}"`:''} role="button" tabindex="0" data-k="${esc(l.key)}" aria-label="${esc(l.name)}の詳細を開く">
  <div class="ch"><span class="nm">${esc(l.name)}</span>${pill(v.lv)}</div>
  <div class="cs"><span class="tag">${esc(PRED[l.pred]||'')}</span><span>${esc(amtText(l))}</span><span>条件確定後 ${md(l.fwd)}〜・${(f.n||0).toLocaleString()}${esc(l.unit)}・${f.active_days||0}日</span></div>
  <div class="kp"><span class="roi ${d}">${AR[d]}${f.roi==null?'—':f.roi.toFixed(1)}<small>%</small></span><span class="pl ${sgn(pl)}">${yen(pl)}<small>${l.stake_now?'今の額で':'1点100円で'}</small></span></div>
@@ -387,22 +389,39 @@ function topbar(title){
 function tabbar(){return `<nav class="tb" aria-label="画面の切り替え"><button type="button" data-v="judge" aria-current="${state.view==='judge'?'page':'false'}">${IC.judge}判断</button><button type="button" data-v="money" aria-current="${state.view==='money'?'page':'false'}">${IC.money}収支</button></nav>`}
 
 /* ---------- 判断 ---------- */
+/* ロジック順（成績に関係なく、近いロジックを続けて並べる。ここに無い新しいロジックは各節の最後） */
+const JORD=['s_fuku','s_wide','tev95_tan','tev95_fuku','tev95b_tan','tev95b_fuku','chuana','favmark2','markpair2_u','markpair2_w','topidx',
+ 'vk_umaren','vk_fuku','n1','n1_wide','r1r2',
+ 'tev','tev_bw','chuana_old','maru_tan','maru_fuku','s_wide_old','favana_wide','t3ax_wide','t3ax_umaren','c10_umaren','c10_wide','wide','umaren','favmark','markpair_u','markpair_w'];
+const jrank=k=>{const i=JORD.indexOf(k);return i<0?1e6:i};
+const byOrd=(a,b)=>jrank(a.key)-jrank(b.key)||LG.indexOf(a)-LG.indexOf(b);
 function renderJudge(){
  const g={red:[],amber:[],green:[],wait:[],zero:[],mon:[]};
  for(const l of LG)g[BY[l.key].lv].push(l);
  const zRed=l=>BY[l.key].rs.some(x=>x.lv==='red');
- g.zero.sort((a,b)=>zRed(b)-zRed(a));
+ const logic=state.order==='logic';
+ if(!logic)g.zero.sort((a,b)=>zRed(b)-zRed(a));
  const zr=g.zero.filter(zRed);
  const buy=LG.filter(l=>l.group==='buy'&&l.stake_now&&l.fwds&&l.fwds.roi!=null);
  const np=buy.filter(l=>l.fwds.roi>=100).length;
- let h='<div class="tiles">'+['red','amber','green','wait'].map(k=>`<a href="#judge" class="tile ${g[k].length?k:'none'}" data-jump="${k}"><span class="l">${IC[k]}${LVNAME[k]}</span><b>${g[k].length}</b></a>`).join('')+'</div>';
+ let h=`<div class="ctl"><span class="seg" role="group" aria-label="並べ方">${[['status','状態別'],['logic','ロジック順']].map(([k,t])=>`<button type="button" data-o="${k}" aria-pressed="${state.order===k}">${t}</button>`).join('')}</span></div>`;
+ h+='<div class="tiles">'+['red','amber','green','wait'].map(k=>`<a href="#judge" class="tile ${g[k].length?k:'none'}" data-jump="${k}"><span class="l">${IC[k]}${LVNAME[k]}</span><b>${g[k].length}</b></a>`).join('')+'</div>';
  h+=`<div class="pm"><span>購入中 ${buy.length}本の条件確定後</span><span class="pos">▲ プラス<b>${np}</b>本</span><span class="neg">▼ マイナス<b>${buy.length-np}</b>本</span></div>`;
  if(zr.length)h+=`<a class="zal" href="#judge" data-jump="zero">${IC.red}<span><b>0円・計測だけ</b>のうち ${zr.map(l=>esc(l.name)+'（'+esc(BY[l.key].rs.find(x=>x.lv==='red').t.replace(/（.*$/,''))+'）').join('、')}</span><i aria-hidden="true">›</i></a>`;
- for(const k of ['red','amber','green','wait','zero']){
-  if(!g[k].length)continue;
-  h+=`<div class="sec ${k}" id="j-${k}"><h2>${IC[k]}${LVNAME[k]}<span class="c">${g[k].length}本</span></h2><p>${LVLEAD[k]}</p></div><div class="cards">${g[k].map(card).join('')}</div>`;
+ if(logic){
+  /* 購入中（額が0円より大きい。計測中のものも含む）→ 0円・計測だけ → モニタ。どれも近いロジック順 */
+  const now=LG.filter(l=>l.group==='buy'&&l.stake_now).sort(byOrd),zero=g.zero.slice().sort(byOrd),mon=g.mon.slice().sort(byOrd);
+  const ids={};for(const k of ['red','amber','green','wait']){const f=now.find(l=>BY[l.key].lv===k);if(f)ids[f.key]='j-'+k}
+  h+=`<div class="sec buy" id="j-buy"><h2>購入中<span class="c">${now.length}本</span></h2><p>今お金を賭けているロジック。近いものを続けて並べています。状態は各カードのバッジ</p></div><div class="cards">${now.map(l=>card(l,ids[l.key])).join('')}</div>`;
+  if(zero.length)h+=`<div class="sec zero" id="j-zero"><h2>${IC.zero}${LVNAME.zero}<span class="c">${zero.length}本</span></h2><p>${LVLEAD.zero}</p></div><div class="cards">${zero.map(l=>card(l)).join('')}</div>`;
+  h+=`<details class="more"><summary>モニタ（購入しない）${mon.length}本</summary><div class="cards">${mon.map(l=>card(l)).join('')}</div></details>`;
+ }else{
+  for(const k of ['red','amber','green','wait','zero']){
+   if(!g[k].length)continue;
+   h+=`<div class="sec ${k}" id="j-${k}"><h2>${IC[k]}${LVNAME[k]}<span class="c">${g[k].length}本</span></h2><p>${LVLEAD[k]}</p></div><div class="cards">${g[k].map(l=>card(l)).join('')}</div>`;
+  }
+  h+=`<details class="more"><summary>モニタ（購入しない）${g.mon.length}本</summary><div class="cards">${g.mon.map(l=>card(l)).join('')}</div></details>`;
  }
- h+=`<details class="more"><summary>モニタ（購入しない）${g.mon.length}本</summary><div class="cards">${g.mon.map(card).join('')}</div></details>`;
  h+=`<p class="foot">数字は条件確定後（各ロジックの条件を決めた後の日だけ）。円は今の額で換算、0円のロジックは1点100円。見直しラインは固定の値で、作り直すのはロジックや条件を変えたときだけ。カードを押すと詳細が開きます。</p>`;
  return h;
 }
@@ -573,7 +592,7 @@ function drawFunnel(svg,l){
 }
 
 /* ---------- 画面の切り替え ---------- */
-function start(){LG=D.logics;BY={};for(const l of LG)BY[l.key]=verdict(l);render()}
+function start(){try{if(localStorage.getItem('kb-judge-order')==='logic')state.order='logic'}catch(e){}LG=D.logics;BY={};for(const l of LG)BY[l.key]=verdict(l);render()}
 function render(){
  if(!D){showLogin();return}
  const sh=$('#shell');
@@ -583,6 +602,7 @@ function render(){
  for(const b of sh.querySelectorAll('[data-v]'))b.onclick=()=>{location.hash=b.dataset.v};
  for(const b of sh.querySelectorAll('[data-g]'))b.onclick=()=>{state.gran=b.dataset.g;state.sel=null;render()};
  for(const b of sh.querySelectorAll('[data-b]'))b.onclick=()=>{state.basis=b.dataset.b;render()};
+ for(const b of sh.querySelectorAll('[data-o]'))b.onclick=()=>{state.order=b.dataset.o==='logic'?'logic':'status';try{localStorage.setItem('kb-judge-order',state.order)}catch(e){}render()};
  for(const b of sh.querySelectorAll('[data-step]'))b.onclick=()=>{const A=aggregate().order,i=A.indexOf(state.sel)+(+b.dataset.step);if(A[i]){state.sel=A[i];render()}};
  for(const a of sh.querySelectorAll('[data-jump]'))a.onclick=e=>{e.preventDefault();const t=$('#j-'+a.dataset.jump);t&&t.scrollIntoView({block:'start'})};
  const svg=$('#m-svg');if(svg)svg.addEventListener('click',e=>{const t=e.target.closest('[data-p]');if(t){state.sel=t.dataset.p;render()}});
