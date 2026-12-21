@@ -216,10 +216,23 @@ body.pv .login{min-height:100%}
 .tbl th{font-weight:400;color:var(--sub);font-size:12px}
 .mini{display:inline-flex;align-items:center;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700}
 .mini.red{background:var(--bad);color:var(--onbad)}.mini.amber{background:var(--warn);color:var(--panel)}.mini.ok{background:var(--goodbg);color:var(--good)}.mini.ghost{background:var(--waitbg);color:var(--sub)}
-.wk{display:grid;grid-template-columns:repeat(auto-fit,minmax(24px,1fr));gap:4px;align-items:end;height:128px;padding-top:6px}
-.wk div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11.5px;color:var(--sub)}
-.wk s{display:block;width:72%;text-decoration:none;border-radius:3px 3px 0 0;margin:2px 0}
-.wk .zv{border-radius:0}
+.wkl{margin:0}
+.wkr{display:grid;grid-template-columns:54px minmax(0,1fr) 6.6em;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--line);min-height:44px}
+.wkr .d{display:block;font:600 13.5px var(--tab);font-variant-numeric:tabular-nums;white-space:nowrap}
+.wkr .mk{font-size:11px;font-weight:400;color:var(--sub);margin-left:1px}
+.wkr small{display:block;font:400 11.5px var(--tab);font-variant-numeric:tabular-nums;color:var(--sub);white-space:nowrap;line-height:1.4}
+.wkr .vv{text-align:right;min-width:0}
+.wkr .vv b{display:block;font:700 13.5px var(--tab);font-variant-numeric:tabular-nums;white-space:nowrap}
+.wkr .vv small.pos{color:var(--good)}.wkr .vv small.neg{color:var(--bad)}
+.wkb{position:relative;height:22px;min-width:0}
+.wkb::before{content:"";position:absolute;left:var(--z);top:0;bottom:0;border-left:1px solid var(--mute)}
+.wkb i{position:absolute;top:4px;height:14px;min-width:2px;max-width:100%}
+.wkb .p{left:var(--z);background:var(--good);border-radius:0 3px 3px 0}
+.wkb .q{right:calc(100% - var(--z));background:var(--bad);border-radius:3px 0 0 3px}
+.wkb.wkn::before{display:none}
+.wkb em{position:absolute;left:0;right:0;top:0;text-align:center;font:400 12px/22px var(--tab);color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wkr.old .wkb i{opacity:.4}
+.wkd{border-top:1px dashed var(--sub);padding:6px 0 4px;margin-top:4px;font-size:12px;color:var(--sub)}
 .rules{margin:0;padding:0 0 4px 1.2em;font-size:13px}.rules li{margin:5px 0}
 .small{font-size:12.5px;color:var(--sub)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -396,19 +409,19 @@ function renderJudge(){
 
 /* ---------- 収支 ---------- */
 function stakeOf(l){if(!(l.group==='buy'||l.key==='maru_fuku'))return 0;return state.basis==='now'?(l.stake_now||0):100}
-function pidOf(day){return state.gran==='day'?day:state.gran==='week'?D.week_of[day]:day.slice(0,6)}
+function pidOf(day,g=state.gran){return g==='day'?day:g==='week'?D.week_of[day]:day.slice(0,6)}
 function plabel(p,long){
  if(state.gran==='day')return long?D.day_label[p]:md(p);
  if(state.gran==='week')return long?D.week_label[p]+'の週':md(p);
  return long?`${p.slice(0,4)}年${+p.slice(4)}月`:(+p.slice(4))+'月';
 }
-function aggregate(){
+function aggregate(g=state.gran){
  const per={},order=[],byLogic={};let started=false;
  D.days.forEach((day,i)=>{
   let any=false,core=false;const rows=[];
   for(const l of LG){const st=stakeOf(l);if(!st||day<l.fwd)continue;const s=D.series[l.key];if(s.n[i]==null)continue;any=true;if(l.group==='buy')core=true;rows.push([l,st,s.n[i],s.h[i]||0,s.pay[i]])}
   if(core)started=true;if(!any||!started)return;
-  const p=pidOf(day);if(!per[p]){per[p]={inv:0,pay:0,n:0,h:0,days:0};order.push(p);byLogic[p]={}}
+  const p=pidOf(day,g);if(!per[p]){per[p]={inv:0,pay:0,n:0,h:0,days:0};order.push(p);byLogic[p]={}}
   const a=per[p];a.days++;
   for(const [l,st,n,hh,pay] of rows){const inv=n*st,py=pay*st/100;a.inv+=inv;a.pay+=py;a.n+=n;a.h+=hh;const b=byLogic[p][l.key]||(byLogic[p][l.key]={inv:0,pay:0,n:0,h:0});b.inv+=inv;b.pay+=py;b.n+=n;b.h+=hh}
  });
@@ -432,8 +445,9 @@ function renderMoney(){
  const mx=Math.max(1,...rows.map(r=>Math.abs(r.v)),...zr.map(r=>Math.abs(r.v)));
  const row=(l,b,v,gz)=>`<button type="button" class="row" data-k="${esc(l.key)}"><span class="nm">${esc(l.name)}<small>的中 ${b.h}/${b.n}${esc(l.unit)}${gz?'・1点100円なら':state.basis==='now'?'・'+esc(amtText(l)):''}</small></span><div class="dv ${gz?'g':''}"><span class="${v>=0?'p':'q'}" style="width:${Math.abs(v)/mx*50}%"></span></div><span class="v ${gz?'sub':sgn(v)}">${yen(v)}</span></button>`;
  h+=`<div class="box"><h2>ロジック別</h2><p class="ld">${state.basis==='now'?'今の額で換算':'1点100円'}・各ロジックは条件確定の後の日だけ</p>${rows.map(r=>row(r.l,r.b,r.v,false)).join('')||'<p class="sub">この期間は買い目なし</p>'}${zr.length?`<details class="zr"><summary>0円にしたロジック ${zr.length}本（1点100円なら）</summary>${zr.map(r=>row(r.l,r.b,r.v,true)).join('')}</details>`:''}</div></div>`;
- let cum=0,peak=0,mdd=0,inv=0,pay=0,days=0;const pts=ps.map(q=>{const x=A.per[q];cum+=x.pay-x.inv;inv+=x.inv;pay+=x.pay;days+=x.days;peak=Math.max(peak,cum);mdd=Math.min(mdd,cum-peak);return{p:q,cum}});
- h+=`<div><div class="box"><h2>累計</h2><p class="ld">${esc(plabel(ps[0],true))}から <b class="${sgn(cum)}">${yen(cum)}</b>（回収率 ${pct(inv?pay/inv*100:null)}・${days}開催日）。最大の落ち込み ${yen(mdd)}</p><svg class="chart" id="m-cum" height="170" role="img" aria-label="累計収支の線。押すとその期間を選ぶ"></svg></div></div></div>`;
+ let cum=0,inv=0,pay=0,days=0;const pts=ps.map(q=>{const x=A.per[q];cum+=x.pay-x.inv;inv+=x.inv;pay+=x.pay;days+=x.days;return{p:q,cum}});
+ let dc=0,dpk=0,mdd=0;{const AD=state.gran==='day'?A:aggregate('day');for(const q of AD.order){const x=AD.per[q];dc+=x.pay-x.inv;dpk=Math.max(dpk,dc);mdd=Math.min(mdd,dc-dpk)}}
+ h+=`<div><div class="box"><h2>累計</h2><p class="ld">${esc(plabel(ps[0],true))}から <b class="${sgn(cum)}">${yen(cum)}</b>（回収率 ${pct(inv?pay/inv*100:null)}・${days}開催日）。最大の落ち込み ${yen(mdd)}（開催日ごとの累計で）</p><svg class="chart" id="m-cum" height="170" role="img" aria-label="累計収支の線。押すとその期間を選ぶ"></svg></div></div></div>`;
  h+=`<p class="foot">過去の日も今の額で換算しています（その日に実際に買った額ではありません）。単勝くん改は上乗せの分だけ。</p>`;
  return {h,after:()=>{drawBars(A,ps,p);drawCum(pts,p)}};
 }
@@ -442,18 +456,32 @@ function drawBars(A,ps,sel){
  const avail=wrap.clientWidth,bw=Math.max(16,Math.min(state.gran==='month'?90:44,avail/ps.length)),W=Math.max(avail,bw*ps.length),H=156,T=20,B=22,mid=T+(H-T-B)/2;
  const vals=ps.map(p=>A.per[p].pay-A.per[p].inv),mx=Math.max(1,...vals.map(Math.abs));
  const Y=v=>mid-v/mx*((H-T-B)/2);
- let s='';const labs=[];
+ let s='';const labs=[];let valLab=null;
  const every=Math.ceil(ps.length/Math.max(1,Math.floor(W/46)));
  ps.forEach((p,i)=>{const v=vals[i],x=i*bw,on=p===sel;const y0=Math.min(Y(v),mid),hh=Math.max(2,Math.abs(Y(v)-mid));
   if(on)s+=`<rect x="${x+1}" y="${T-14}" width="${bw-2}" height="${H-T-B+14}" rx="6" style="fill:var(--panel2)"/>`;
   s+=`<rect data-p="${p}" x="${x+bw*.2}" y="${y0}" width="${bw*.6}" height="${hh}" rx="2" style="fill:var(--${v>=0?'good':'bad'})"/>`;
   s+=`<rect data-p="${p}" x="${x}" y="0" width="${bw}" height="${H}" fill="transparent" style="cursor:pointer"/>`;
   if(on||i%every===0||i===ps.length-1)labs.push({x:x+bw/2,p,on,pri:on?2:i===ps.length-1?1:0});
-  if(on){const tx=Math.min(W-2,Math.max(2,x+bw/2)),an=x+bw/2<24?'start':x+bw/2>W-24?'end':'middle';s+=`<text x="${tx}" y="${T-4}" font-size="12" font-weight="700" text-anchor="${an}" style="fill:var(--${v>=0?'good':'bad'})">${v>=0?'+':MINUS}${(Math.abs(v)/1000).toFixed(1)}千</text>`}});
- s=`<line x1="0" x2="${W}" y1="${mid}" y2="${mid}" style="stroke:var(--mute)"/>`+s;
- const put=[];for(const q of labs.sort((a,b)=>b.pri-a.pri)){if(put.some(r=>Math.abs(r.x-q.x)<42))continue;put.push(q);const anc=q.x<20?'start':q.x>W-20?'end':'middle';s+=`<text x="${anc==='start'?0:anc==='end'?W:q.x}" y="${H-5}" font-size="12" text-anchor="${anc}" font-weight="${q.on?700:400}" style="fill:var(--${q.on?'ink':'sub'})">${esc(plabel(q.p))}</text>`}
+  if(on)valLab={x:x+bw/2,t:`${v>=0?'+':MINUS}${(Math.abs(v)/1000).toFixed(1)}千`,col:v>=0?'good':'bad'}});
+ s=`<line x1="0" x2="${W}" y1="${mid}" y2="${mid}" style="stroke:var(--mute)"/>`+s+'<g id="m-labs"></g>';
  svg.setAttribute('width',W);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=s;
- const si=ps.indexOf(sel)*bw;if(si<wrap.scrollLeft||si>wrap.scrollLeft+avail-bw)wrap.scrollLeft=Math.max(0,si-avail/2);
+ /* 日付は、いま見えている範囲に全部入るものだけ描く（スクロールの端で文字が欠けない）。スクロールのたびに描き直す */
+ const paint=()=>{const sl=wrap.scrollLeft,lo=sl,hi=sl+avail,put=[];
+  for(const q of [...labs].sort((a,b)=>b.pri-a.pri)){
+   let x=q.x,anc='middle',l,r;
+   if(x<20){anc='start';x=0;l=0;r=40}
+   else if(x>W-20){anc='end';x=W;l=W-40;r=W}
+   else{l=x-20;r=x+20}
+   if(l<lo-.5||r>hi+.5)continue;
+   const c=(l+r)/2;if(put.some(t=>Math.abs(t.c-c)<42))continue;
+   put.push({c,x,anc,on:q.on,p:q.p})}
+  let vt='';
+  if(valLab){let x=valLab.x,anc='middle',l=x-26,r=x+26;if(x<26){anc='start';x=2;l=2;r=54}else if(x>W-26){anc='end';x=W-2;l=W-54;r=W-2}
+   if(l>=lo-.5&&r<=hi+.5)vt=`<text x="${x}" y="${T-4}" font-size="12" font-weight="700" text-anchor="${anc}" style="fill:var(--${valLab.col})">${valLab.t}</text>`}
+  const g=svg.querySelector('#m-labs');if(g)g.innerHTML=vt+put.map(t=>`<text data-p="${t.p}" x="${t.x}" y="${H-5}" font-size="12" text-anchor="${t.anc}" font-weight="${t.on?700:400}" style="fill:var(--${t.on?'ink':'sub'})">${esc(plabel(t.p))}</text>`).join('')};
+ const sc=ps.indexOf(sel)*bw+bw/2;if(sc<wrap.scrollLeft+30||sc>wrap.scrollLeft+avail-30)wrap.scrollLeft=Math.max(0,sc-avail/2);
+ paint();wrap.onscroll=paint;
 }
 function drawCum(pts,sel){
  const svg=$('#m-cum');if(!svg||!pts.length)return;
@@ -483,6 +511,30 @@ function cpTable(l,cps){
  return `<div class="scroll"><table class="tbl"><thead><tr><th>チェック</th><th>見直し</th><th>停止</th><th>結果・時期</th></tr></thead><tbody>${cps.map((c,i)=>`<tr><td>${i+1}回目 ${c.n.toLocaleString()}${esc(l.unit)}</td><td class="n">${pct(c.review)}</td><td class="n">${pct(c.stop)}</td><td class="n">${c.reached?`${pct(c.roi)} ${c.level==='stop'?'<span class="mini red">停止</span>':c.level==='review'?'<span class="mini red">見直し</span>':'<span class="mini ok">合格</span>'}`:(c.eta?md(c.eta)+'頃':'—')}</td></tr>`).join('')}</tbody></table></div>`;
 }
 const rule=r=>esc(r).replace(/&lt;(\/?)b&gt;/g,'<$1b>');
+const WKNOTE={zero:'買い目なし',na:'対象外',nodata:'データなし'};
+function weeklyBox(l){
+ const W=l.weekly.slice(0,14).map(w=>{const c=w[2]||{st:'nodata'},ok=c.st==='ok'&&c.n>0;return{id:w[0],lb:w[1],c,ok,fw:c.fwd||(w[0]>=l.fwd?'all':'none'),pl:ok?c.pl:0,st:ok?'ok':c.st==='ok'?'zero':c.st}});
+ const mp=Math.max(0,...W.map(x=>x.pl)),mn=Math.max(0,...W.map(x=>-x.pl));
+ const z=Math.min(.86,Math.max(.14,mp+mn?mn/(mp+mn):.5)),k=Math.min(mp?(1-z)*100/mp:1e9,mn?z*100/mn:1e9);
+ let div=false,part=false,rows='';
+ for(const x of W){
+  if(!div&&x.fw!=='all'){div=true;rows+=`<div class="wkd">▼ 条件確定 ${md(l.fwd)} より前の週</div>`}
+  if(x.fw==='part')part=true;
+  const c=x.c,old=x.fw!=='all',mk=x.fw==='part'?'<span class="mk">＊</span>':'';
+  let bar,left,right,aria;
+  if(x.ok){
+   const len=Math.abs(c.pl)*k;
+   bar=c.pl>0?`<i class="p" style="width:${len.toFixed(2)}%"></i>`:c.pl<0?`<i class="q" style="width:${len.toFixed(2)}%"></i>`:'';
+   left=`<small>${c.hits}/${c.n}</small>`;
+   right=`<b class="${sgn(c.pl)}">${yen(c.pl)}</b><small class="${dirOf(c.roi)}">${pct(c.roi)}</small>`;
+   aria=`${esc(x.lb)}の週、収支 ${yen(c.pl)}、回収率 ${pct(c.roi)}、的中 ${c.hits}／${c.n}`;
+  }else{
+   bar=`<em>${WKNOTE[x.st]||'データなし'}</em>`;left='';right='<b class="sub">—</b>';aria=`${esc(x.lb)}の週、${WKNOTE[x.st]||'データなし'}`;
+  }
+  rows+=`<div class="wkr${old?' old':''}" role="listitem" aria-label="${aria}"><div><span class="d">${esc(md(x.id))}${mk}</span>${left}</div><div class="wkb${x.ok?'':' wkn'}">${bar}</div><div class="vv">${right}</div></div>`;
+ }
+ return `<div class="box"><h2>週ごとの収支（1点100円）</h2><p class="ld">棒の長さ＝その週の収支。<span class="pos">右の緑＝プラス</span>・<span class="neg">左の赤＝マイナス</span>。右の数字は 収支と回収率、左の下は 的中／買い目の数。新しい週が上</p><div class="wkl" role="list" style="--z:${(z*100).toFixed(2)}%">${rows}</div><p class="small">日付は週（水〜火）のはじめ。${part?'＊の週は途中から条件確定後（数字は週ぜんぶ）。':''}薄い棒は条件確定より前の週。</p></div>`;
+}
 function openSheet(key){
  const l=LG.find(z=>z.key===key),v=BY[key],f=l.fwds||{},a=l.all||{},ln=l.line,sh=$('#sheet'),bx=sh.querySelector('.bx');
  sh.classList.toggle('side',$('#shell').clientWidth>=760);
@@ -494,8 +546,7 @@ function openSheet(key){
  if(ln){h+=`<div class="box"><h2>回収率の道筋と見直しライン</h2><p class="ld">横＝条件確定後の点数、縦＝そこまでの累計回収率。<span style="color:var(--warn)">黄＝見直し</span>・<span style="color:var(--bad)">赤＝停止</span>・点＝4回のチェック</p><svg class="chart" id="sh-fun" height="230" role="img" aria-label="累計回収率の道筋と見直しライン"></svg></div>`;
  h+=`<div class="box"><h2>見直しライン</h2><p class="ld">H1 ${pct(ln.h1)}（${esc(KIND[ln.kind]||ln.src||'')}）・最終 ${ln.n_final.toLocaleString()}${esc(l.unit)}${ln.capped?'（1年の上限）':''}・分布は ${md(ln.win_from)}〜の ${ln.pool.races.toLocaleString()}レース・的中 ${ln.pool.hits}${ln.thin?'（材料が少ない）':''}</p>${cpTable(l,ln.cps)}<p class="small">H1 どおりの実力でも見直しに20%・停止に5%の確率でかかる。控除率どおり（${pct(ln.h0)}）なら停止に ${Math.round(ln.power_stop_h0*100)}%、損益分岐（100%）なら ${Math.round(ln.p_stop_at100*100)}%。</p></div>`}
  else h+=`<div class="box"><h2>見直しライン</h2><p class="ld">まだ決めていません。</p></div>`;
- const wk=l.weekly.slice(0,12).reverse(),wm=Math.max(1,...wk.map(w=>Math.abs(w[2]&&w[2].pl||0)));
- h+=`<div class="box"><h2>週ごとの収支（1点100円）</h2><div class="wk">${wk.map(w=>{const c=w[2],ok=c&&c.st==='ok',x=ok?c.pl:0;return `<div><span class="n ${ok&&c.n?sgn(x):''}">${ok?(c.n?Math.round(c.roi)+'%':'0点'):'—'}</span><s style="height:${Math.abs(x)/wm*72+2}px;background:var(--${!ok||!c.n?'line':x>=0?'good':'bad'});opacity:${w[0]>=l.fwd?1:.35}"></s><span>${esc(md(w[0]))}</span></div>`}).join('')}</div><p class="small">薄い棒＝条件確定より前の週。日付は週（水〜火）のはじめ</p></div>`;
+ h+=weeklyBox(l);
  if(l.target&&l.target.metrics)h+=`<div class="box"><h2>目標値（検証期間の値）と実績</h2><div class="scroll"><table class="tbl"><thead><tr><th>指標</th><th>実績</th><th>目標</th><th>判定</th></tr></thead><tbody>${Object.entries(l.target.metrics).map(([k,m])=>`<tr><td>${MET[k]}</td><td class="n">${pct(m.rate)}</td><td class="n">${pct(m.target)}</td><td>${m.lamp==='vlow'?'<span class="mini red">大きく下回る</span>':m.lamp==='low'?'<span class="mini amber">下回る</span>':m.lamp==='ok'?'<span class="mini ok">目標以上</span>':'<span class="mini ghost">想定の範囲</span>'}</td></tr>`).join('')}</tbody></table></div></div>`;
  h+=`<details class="more" style="margin:12px 16px 24px"><summary>選び方と注記</summary><ul class="rules">${l.rules.map(r=>`<li>${rule(r)}</li>`).join('')}${l.notes.map(r=>`<li class="sub">${esc(r)}</li>`).join('')}</ul></details>`;
  bx.innerHTML=h;sh.classList.add('on');sh.setAttribute('aria-hidden','false');bx.scrollTop=0;
@@ -504,7 +555,7 @@ function openSheet(key){
 }
 function drawFunnel(svg,l){
  if(!svg)return;const p=l.fpath||[],ln=l.line;
- const W=svg.clientWidth||340,H=230,L=42,R=12,T=14,B=24;
+ const W=svg.clientWidth||340,H=230,L=48,R=12,T=14,B=24;
  let nmax=Math.max(10,...p.map(x=>x[0]));const nxt=ln.next!=null?ln.cps[ln.next].n:ln.n_final;nmax=Math.max(nmax,Math.min(nxt,ln.n_final));
  const ymax=Math.max(200,Math.min(400,Math.ceil(Math.max(...p.map(x=>x[1]),120)/50)*50));
  const X=n=>L+(W-L-R)*Math.min(n,nmax)/nmax,Y=v=>T+(H-T-B)*(1-Math.max(0,Math.min(v,ymax))/ymax);
