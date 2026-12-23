@@ -219,14 +219,18 @@ body.pv .login{min-height:100%}
 .mini{display:inline-flex;align-items:center;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700}
 .mini.red{background:var(--bad);color:var(--onbad)}.mini.amber{background:var(--warn);color:var(--panel)}.mini.ok{background:var(--goodbg);color:var(--good)}.mini.ghost{background:var(--waitbg);color:var(--sub)}
 .wkl{margin:0}
-.wkr{display:grid;grid-template-columns:54px minmax(0,1fr) 6.6em;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--line);min-height:44px}
-.wkr .d{display:block;font:600 13.5px var(--tab);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pseg{margin:6px 0 4px}
+.wkm{display:block;width:100%;min-height:44px;margin-top:4px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);font-size:13.5px;cursor:pointer}
+.wkr{display:grid;grid-template-columns:88px minmax(0,1fr) 6.6em;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--line);min-height:44px}
+.wkr .d{display:block;font:600 13.5px var(--tab);font-variant-numeric:tabular-nums}
+.wkr .d>span{white-space:nowrap}
 .wkr .mk{font-size:11px;font-weight:400;color:var(--sub);margin-left:1px}
 .wkr small{display:block;font:400 11.5px var(--tab);font-variant-numeric:tabular-nums;color:var(--sub);white-space:nowrap;line-height:1.4}
 .wkr .vv{text-align:right;min-width:0}
 .wkr .vv b{display:block;font:700 13.5px var(--tab);font-variant-numeric:tabular-nums;white-space:nowrap}
 .wkr .vv small.pos{color:var(--good)}.wkr .vv small.neg{color:var(--bad)}
 .wkb{position:relative;height:22px;min-width:0}
+@media(max-width:350px){.wkr{grid-template-columns:80px minmax(0,1fr) 6em;gap:6px}.wkr .d{font-size:12px}}
 .wkb::before{content:"";position:absolute;left:var(--z);top:0;bottom:0;border-left:1px solid var(--mute)}
 .wkb i{position:absolute;top:4px;height:14px;min-width:2px;max-width:100%}
 .wkb .p{left:var(--z);background:var(--good);border-radius:0 3px 3px 0}
@@ -275,7 +279,7 @@ const IC={red:sv('<circle cx="12" cy="12" r="9.5"/><path d="M12 7v6M12 16.5v.5"/
 IC.ok=IC.green;
 const ST={pass:'合格',review:'見直し割れ',stop:'停止割れ',pending:'まだ'};
 let E=null,D=null,LG=[],BY={},canStore=true;
-const state={view:'judge',gran:'day',basis:'now',sel:null,sheet:null,order:'status'};
+const state={view:'judge',gran:'day',basis:'now',sel:null,sheet:null,order:'status',pg:'week',pn:14};
 
 /* ---------- 合言葉・暗号 ---------- */
 const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -392,7 +396,7 @@ function tabbar(){return `<nav class="tb" aria-label="画面の切り替え"><bu
 /* ロジック順（成績に関係なく、近いロジックを続けて並べる。ここに無い新しいロジックは各節の最後） */
 const JORD=['s_fuku','s_wide','tev95_tan','tev95_fuku','tev95b_tan','tev95b_fuku','chuana','favmark2','markpair2_u','markpair2_w','topidx',
  'vk_umaren','vk_fuku','n1','n1_wide','r1r2',
- 'tev','tev_bw','chuana_old','maru_tan','maru_fuku','s_wide_old','favana_wide','t3ax_wide','t3ax_umaren','c10_umaren','c10_wide','wide','umaren','favmark','markpair_u','markpair_w'];
+ 'devrk_u','devrk_w','tev','tev_bw','chuana_old','maru_tan','maru_fuku','s_wide_old','favana_wide','t3ax_wide','t3ax_umaren','c10_umaren','c10_wide','wide','umaren','favmark','markpair_u','markpair_w'];
 const jrank=k=>{const i=JORD.indexOf(k);return i<0?1e6:i};
 const byOrd=(a,b)=>jrank(a.key)-jrank(b.key)||LG.indexOf(a)-LG.indexOf(b);
 function renderJudge(){
@@ -431,7 +435,7 @@ function stakeOf(l){if(!(l.group==='buy'||l.key==='maru_fuku'))return 0;return s
 function pidOf(day,g=state.gran){return g==='day'?day:g==='week'?D.week_of[day]:day.slice(0,6)}
 function plabel(p,long){
  if(state.gran==='day')return long?D.day_label[p]:md(p);
- if(state.gran==='week')return long?D.week_label[p]+'の週':md(p);
+ if(state.gran==='week')return long?D.week_label[p]:D.week_label[p].split(/[〜・]/)[0];
  return long?`${p.slice(0,4)}年${+p.slice(4)}月`:(+p.slice(4))+'月';
 }
 function aggregate(g=state.gran){
@@ -531,28 +535,44 @@ function cpTable(l,cps){
 }
 const rule=r=>esc(r).replace(/&lt;(\/?)b&gt;/g,'<$1b>');
 const WKNOTE={zero:'買い目なし',na:'対象外',nodata:'データなし'};
-function weeklyBox(l){
- const W=l.weekly.slice(0,14).map(w=>{const c=w[2]||{st:'nodata'},ok=c.st==='ok'&&c.n>0;return{id:w[0],lb:w[1],c,ok,fw:c.fwd||(w[0]>=l.fwd?'all':'none'),pl:ok?c.pl:0,st:ok?'ok':c.st==='ok'?'zero':c.st}});
- const mp=Math.max(0,...W.map(x=>x.pl)),mn=Math.max(0,...W.map(x=>-x.pl));
+const PG={day:['日','日次'],week:['週','週次'],month:['月','月次']},PN=14;
+/* 期間ごとの収支（日次・週次・月次）。週の日付はその週の開催日。1回に14行、続きはボタンで */
+function periodRows(l,g,cnt){
+ const C=(l.per||{})[g]||[],W=C.slice(0,cnt).map((c,i)=>{const lb=D.periods[g][i][1],f0=D.periods[g][i][2]>=l.fwd?2:0;
+  if(!c)return{lb,ok:false,st:c===null?'na':'nodata',fw:f0};
+  const [n,hits,pay,fw]=c;return n?{lb,ok:true,n,hits,pl:pay-n*100,roi:pay/n,fw}:{lb,ok:false,st:'zero',fw:f0}});
+ const mp=Math.max(0,...W.map(x=>x.pl||0)),mn=Math.max(0,...W.map(x=>-(x.pl||0)));
  const z=Math.min(.86,Math.max(.14,mp+mn?mn/(mp+mn):.5)),k=Math.min(mp?(1-z)*100/mp:1e9,mn?z*100/mn:1e9);
  let div=false,part=false,rows='';
  for(const x of W){
-  if(!div&&x.fw!=='all'){div=true;rows+=`<div class="wkd">▼ 条件確定 ${md(l.fwd)} より前の週</div>`}
-  if(x.fw==='part')part=true;
-  const c=x.c,old=x.fw!=='all',mk=x.fw==='part'?'<span class="mk">＊</span>':'';
+  if(!div&&x.fw!==2){div=true;rows+=`<div class="wkd">▼ 条件確定 ${md(l.fwd)} より前の${PG[g][0]}</div>`}
+  if(x.fw===1)part=true;
+  const old=x.fw!==2,mk=x.fw===1?'<span class="mk">＊</span>':'';
   let bar,left,right,aria;
   if(x.ok){
-   const len=Math.abs(c.pl)*k;
-   bar=c.pl>0?`<i class="p" style="width:${len.toFixed(2)}%"></i>`:c.pl<0?`<i class="q" style="width:${len.toFixed(2)}%"></i>`:'';
-   left=`<small>${c.hits}/${c.n}</small>`;
-   right=`<b class="${sgn(c.pl)}">${yen(c.pl)}</b><small class="${dirOf(c.roi)}">${pct(c.roi)}</small>`;
-   aria=`${esc(x.lb)}の週、収支 ${yen(c.pl)}、回収率 ${pct(c.roi)}、的中 ${c.hits}／${c.n}`;
+   const len=Math.abs(x.pl)*k;
+   bar=x.pl>0?`<i class="p" style="width:${len.toFixed(2)}%"></i>`:x.pl<0?`<i class="q" style="width:${len.toFixed(2)}%"></i>`:'';
+   left=`<small>${x.hits.toLocaleString()}/${x.n.toLocaleString()}</small>`;
+   right=`<b class="${sgn(x.pl)}">${yen(x.pl)}</b><small class="${dirOf(x.roi)}">${pct(x.roi)}</small>`;
+   aria=`${esc(x.lb)}、収支 ${yen(x.pl)}、回収率 ${pct(x.roi)}、的中 ${x.hits}／${x.n}`;
   }else{
-   bar=`<em>${WKNOTE[x.st]||'データなし'}</em>`;left='';right='<b class="sub">—</b>';aria=`${esc(x.lb)}の週、${WKNOTE[x.st]||'データなし'}`;
+   bar=`<em>${WKNOTE[x.st]}</em>`;left='';right='<b class="sub">—</b>';aria=`${esc(x.lb)}、${WKNOTE[x.st]}`;
   }
-  rows+=`<div class="wkr${old?' old':''}" role="listitem" aria-label="${aria}"><div><span class="d">${esc(md(x.id))}${mk}</span>${left}</div><div class="wkb${x.ok?'':' wkn'}">${bar}</div><div class="vv">${right}</div></div>`;
+  rows+=`<div class="wkr${old?' old':''}" role="listitem" aria-label="${aria}"><div><span class="d">${esc(x.lb).split('・').map(t=>`<span>${t}</span>`).join('・<wbr>')}${mk}</span>${left}</div><div class="wkb${x.ok?'':' wkn'}">${bar}</div><div class="vv">${right}</div></div>`;
  }
- return `<div class="box"><h2>週ごとの収支（1点100円）</h2><p class="ld">棒の長さ＝その週の収支。<span class="pos">右の緑＝プラス</span>・<span class="neg">左の赤＝マイナス</span>。右の数字は 収支と回収率、左の下は 的中／買い目の数。新しい週が上</p><div class="wkl" role="list" style="--z:${(z*100).toFixed(2)}%">${rows}</div><p class="small">日付は週（水〜火）のはじめ。${part?'＊の週は途中から条件確定後（数字は週ぜんぶ）。':''}薄い棒は条件確定より前の週。</p></div>`;
+ const rest=C.length-W.length;
+ return `<div class="wkl" role="list" style="--z:${(z*100).toFixed(2)}%">${rows}</div>${rest>0?`<button type="button" class="wkm" data-pm>前の${PG[g][0]}も表示（あと${rest}）</button>`:''}<p class="small">${g==='week'?'日付はその週（水〜火）の開催日。':''}${part?`＊の${PG[g][0]}は途中から条件確定後（数字は${PG[g][0]}ぜんぶ）。`:''}薄い棒は条件確定より前の${PG[g][0]}。</p>`;
+}
+function periodBox(l){
+ if(!l.per||!D.periods)return '';
+ const g=state.pg;
+ return `<div class="box" id="sh-per"><h2>${PG[g][0]}ごとの収支（1点100円）</h2><span class="seg pseg" role="group" aria-label="収支の期間">${Object.entries(PG).map(([k,t])=>`<button type="button" data-pg="${k}" aria-pressed="${g===k}">${t[1]}</button>`).join('')}</span><p class="ld">棒の長さ＝その${PG[g][0]}の収支。<span class="pos">右の緑＝プラス</span>・<span class="neg">左の赤＝マイナス</span>。右の数字は 収支と回収率、左の下は 的中／買い目の数。新しい${PG[g][0]}が上</p>${periodRows(l,g,state.pn)}</div>`;
+}
+function bindPeriod(l){
+ const o=$('#sh-per');if(!o)return;
+ const redraw=f=>{const bx=o.closest('.bx'),y=bx.scrollTop;o.outerHTML=periodBox(l);bindPeriod(l);bx.scrollTop=y;const t=$('#sh-per').querySelector(f);if(t)t.focus({preventScroll:true})};
+ for(const b of o.querySelectorAll('[data-pg]'))b.onclick=()=>{state.pg=b.dataset.pg;state.pn=PN;redraw(`[data-pg="${state.pg}"]`)};
+ const m=o.querySelector('[data-pm]');if(m)m.onclick=()=>{state.pn+=PN;redraw('[data-pm]')};
 }
 function openSheet(key){
  const l=LG.find(z=>z.key===key),v=BY[key],f=l.fwds||{},a=l.all||{},ln=l.line,sh=$('#sheet'),bx=sh.querySelector('.bx');
@@ -565,10 +585,10 @@ function openSheet(key){
  if(ln){h+=`<div class="box"><h2>回収率の道筋と見直しライン</h2><p class="ld">横＝条件確定後の点数、縦＝そこまでの累計回収率。<span style="color:var(--warn)">黄＝見直し</span>・<span style="color:var(--bad)">赤＝停止</span>・点＝4回のチェック</p><svg class="chart" id="sh-fun" height="230" role="img" aria-label="累計回収率の道筋と見直しライン"></svg></div>`;
  h+=`<div class="box"><h2>見直しライン</h2><p class="ld">H1 ${pct(ln.h1)}（${esc(KIND[ln.kind]||ln.src||'')}）・最終 ${ln.n_final.toLocaleString()}${esc(l.unit)}${ln.capped?'（1年の上限）':''}・分布は ${md(ln.win_from)}〜の ${ln.pool.races.toLocaleString()}レース・的中 ${ln.pool.hits}${ln.thin?'（材料が少ない）':''}</p>${cpTable(l,ln.cps)}<p class="small">H1 どおりの実力でも見直しに20%・停止に5%の確率でかかる。控除率どおり（${pct(ln.h0)}）なら停止に ${Math.round(ln.power_stop_h0*100)}%、損益分岐（100%）なら ${Math.round(ln.p_stop_at100*100)}%。</p></div>`}
  else h+=`<div class="box"><h2>見直しライン</h2><p class="ld">まだ決めていません。</p></div>`;
- h+=weeklyBox(l);
+ state.pn=PN;h+=periodBox(l);
  if(l.target&&l.target.metrics)h+=`<div class="box"><h2>目標値（検証期間の値）と実績</h2><div class="scroll"><table class="tbl"><thead><tr><th>指標</th><th>実績</th><th>目標</th><th>判定</th></tr></thead><tbody>${Object.entries(l.target.metrics).map(([k,m])=>`<tr><td>${MET[k]}</td><td class="n">${pct(m.rate)}</td><td class="n">${pct(m.target)}</td><td>${m.lamp==='vlow'?'<span class="mini red">大きく下回る</span>':m.lamp==='low'?'<span class="mini amber">下回る</span>':m.lamp==='ok'?'<span class="mini ok">目標以上</span>':'<span class="mini ghost">想定の範囲</span>'}</td></tr>`).join('')}</tbody></table></div></div>`;
  h+=`<details class="more" style="margin:12px 16px 24px"><summary>選び方と注記</summary><ul class="rules">${l.rules.map(r=>`<li>${rule(r)}</li>`).join('')}${l.notes.map(r=>`<li class="sub">${esc(r)}</li>`).join('')}</ul></details>`;
- bx.innerHTML=h;sh.classList.add('on');sh.setAttribute('aria-hidden','false');bx.scrollTop=0;
+ bx.innerHTML=h;bindPeriod(l);sh.classList.add('on');sh.setAttribute('aria-hidden','false');bx.scrollTop=0;
  bx.querySelector('.x').onclick=closeSheet;sh.querySelector('.dim').onclick=closeSheet;
  state.sheet={key};if(ln)drawFunnel(bx.querySelector('#sh-fun'),l);bx.querySelector('.x').focus({preventScroll:true});
 }
