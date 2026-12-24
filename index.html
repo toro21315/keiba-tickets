@@ -242,6 +242,7 @@ body.pv .login{min-height:100%}
 .rules{margin:0;padding:0 0 4px 1.2em;font-size:13px}.rules li{margin:5px 0}
 .small{font-size:12.5px;color:var(--sub)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.card .nm{word-break:keep-all;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -396,7 +397,7 @@ function tabbar(){return `<nav class="tb" aria-label="画面の切り替え"><bu
 /* ロジック順（成績に関係なく、近いロジックを続けて並べる。ここに無い新しいロジックは各節の最後） */
 const JORD=['s_fuku','s_wide','tev95_tan','tev95_fuku','tev95b_tan','tev95b_fuku','chuana','favmark2','markpair2_u','markpair2_w','topidx',
  'vk_umaren','vk_fuku','n1','n1_wide','r1r2',
- 'devk_fuku','devks_u','devks_w','devkt_u','devkt_w','devrk_u','devrk_w','devka_u','devka_w','tev','tev_bw','chuana_old','maru_tan','maru_fuku','s_wide_old','favana_wide','t3ax_wide','t3ax_umaren','c10_umaren','c10_wide','wide','umaren','favmark','markpair_u','markpair_w'];
+ 'devk_fuku','devks_u','devks_w','devkt_u','devkt_w','devrk_u','devrk_w','devka_u','devka_w','devt_fuku','devts_u','devts_w','devtt_u','devtt_w','devtr_u','devtr_w','devta_u','devta_w','tev','tev_bw','chuana_old','maru_tan','maru_fuku','s_wide_old','favana_wide','t3ax_wide','t3ax_umaren','c10_umaren','c10_wide','wide','umaren','favmark','markpair_u','markpair_w'];
 const jrank=k=>{const i=JORD.indexOf(k);return i<0?1e6:i};
 const byOrd=(a,b)=>jrank(a.key)-jrank(b.key)||LG.indexOf(a)-LG.indexOf(b);
 function renderJudge(){
