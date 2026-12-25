@@ -243,6 +243,15 @@ body.pv .login{min-height:100%}
 .small{font-size:12.5px;color:var(--sub)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .card .nm{word-break:keep-all;overflow-wrap:anywhere}
+
+/* ロジック順の並べ替え */
+.grip{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:-11px -13px -9px -6px;border:0;background:none;color:var(--sub);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.grip svg{width:20px;height:20px;pointer-events:none}
+.rst{margin-left:auto;border:0;background:none;color:var(--sub);font-size:13px;min-height:42px;padding:0 4px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;white-space:nowrap}
+.card.drag{position:relative;z-index:15;box-shadow:0 10px 28px rgba(0,0,0,.32);cursor:grabbing}
+.card.drag.zero,.card.drag.mon{background:var(--panel)}
+html.dragging{overflow-anchor:none}
+html.dragging #shell{overflow-anchor:none;-webkit-user-select:none;user-select:none;cursor:grabbing}
 </style>
 </head>
 <body>
@@ -275,12 +284,13 @@ const IC={red:sv('<circle cx="12" cy="12" r="9.5"/><path d="M12 7v6M12 16.5v.5"/
  zero:sv('<circle cx="12" cy="12" r="9.5"/><path d="M10 8.5v7M14 8.5v7"/>'),
  mon:sv('<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
  none:sv('<circle cx="12" cy="12" r="3"/>'),
+ grip:sv('<path d="M4 8h16M4 12h16M4 16h16"/>',2),
  judge:sv('<path d="M4 6h16M4 12h10M4 18h6"/><circle cx="18" cy="16" r="3"/>',1.8),
  money:sv('<path d="M5 20V12M10 20V6M15 20v-9M20 20V9"/>',1.8)};
 IC.ok=IC.green;
 const ST={pass:'合格',review:'見直し割れ',stop:'停止割れ',pending:'まだ'};
 let E=null,D=null,LG=[],BY={},canStore=true;
-const state={view:'judge',gran:'day',basis:'now',sel:null,sheet:null,order:'status',pg:'week',pn:14};
+const state={view:'judge',gran:'day',basis:'now',sel:null,sheet:null,order:'logic',pg:'week',pn:14};
 
 /* ---------- 合言葉・暗号 ---------- */
 const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -376,11 +386,11 @@ function progText(l){
  return `<div class="pg"><div class="t"><span>次のチェック ${c.n.toLocaleString()}${esc(l.unit)} まで あと${ln.remaining.toLocaleString()}</span><span>${md(c.eta)}頃・${ln.next+1}/4回目</span></div><i><s style="width:${w}%"></s></i></div>`;
 }
 function plOf(l){const f=l.fwds||{};return f.pl==null?null:l.stake_now?f.pl*l.stake_now/100:f.pl}
-function card(l,id){
+function card(l,id,grip){
  const v=BY[l.key],f=l.fwds||{},pl=plOf(l),d=dirOf(f.roi);
  const rs=v.rs.filter(x=>x.lv==='red'||x.lv==='amber'||(x.lv==='ok'&&(v.lv==='green'||v.lv==='mon'))).slice(0,3);
  return `<div class="card ${v.lv}"${id?` id="${id}"`:''} role="button" tabindex="0" data-k="${esc(l.key)}" aria-label="${esc(l.name)}の詳細を開く">
- <div class="ch"><span class="nm">${esc(l.name)}</span>${pill(v.lv)}</div>
+ <div class="ch"><span class="nm">${esc(l.name)}</span>${pill(v.lv)}${grip?`<button type="button" class="grip" aria-label="${esc(l.name)}を並べ替える（つかんで動かす・矢印キーでも動く）">${IC.grip}</button>`:''}</div>
  <div class="cs"><span class="tag">${esc(PRED[l.pred]||'')}</span><span>${esc(amtText(l))}</span><span>条件確定後 ${md(l.fwd)}〜・${(f.n||0).toLocaleString()}${esc(l.unit)}・${f.active_days||0}日</span></div>
  <div class="kp"><span class="roi ${d}">${AR[d]}${f.roi==null?'—':f.roi.toFixed(1)}<small>%</small></span><span class="pl ${sgn(pl)}">${yen(pl)}<small>${l.stake_now?'今の額で':'1点100円で'}</small></span></div>
  ${ciBar(l)}${rs.length?`<ul class="rs">${rs.map(x=>`<li class="${x.lv}">${IC[x.lv]}<span>${esc(x.t)}</span></li>`).join('')}</ul>`:''}${progText(l)}</div>`;
@@ -399,7 +409,17 @@ const JORD=['s_fuku','s_wide','tev95_tan','tev95_fuku','tev95b_tan','tev95b_fuku
  'vk_umaren','vk_fuku','n1','n1_wide','r1r2',
  'devk_fuku','devks_u','devks_w','devkt_u','devkt_w','devrk_u','devrk_w','devka_u','devka_w','devt_fuku','devts_u','devts_w','devtt_u','devtt_w','devtr_u','devtr_w','devta_u','devta_w','tev','tev_bw','chuana_old','maru_tan','maru_fuku','s_wide_old','favana_wide','t3ax_wide','t3ax_umaren','c10_umaren','c10_wide','wide','umaren','favmark','markpair_u','markpair_w'];
 const jrank=k=>{const i=JORD.indexOf(k);return i<0?1e6:i};
-const byOrd=(a,b)=>jrank(a.key)-jrank(b.key)||LG.indexOf(a)-LG.indexOf(b);
+/* 自分で並べ替えた順（この端末に覚える）。保存の後に増えたロジックは、初期の順で1つ前にあるロジックの後ろに入る */
+const CORD='kb-judge-cards';let ordMem=null;
+function savedOrd(){try{const v=JSON.parse(localStorage.getItem(CORD));return Array.isArray(v)?v:null}catch(e){return ordMem}}
+function saveOrd(v){ordMem=v;try{if(v)localStorage.setItem(CORD,JSON.stringify(v));else localStorage.removeItem(CORD)}catch(e){}}
+function fullOrd(){
+ const def=LG.slice().sort((a,b)=>jrank(a.key)-jrank(b.key)||LG.indexOf(a)-LG.indexOf(b)).map(l=>l.key),sv=savedOrd();
+ if(!sv)return def;
+ const out=[...new Set(sv)].filter(k=>def.includes(k));
+ def.forEach((k,i)=>{if(!out.includes(k))out.splice(i?out.indexOf(def[i-1])+1:0,0,k)});
+ return out;
+}
 function renderJudge(){
  const g={red:[],amber:[],green:[],wait:[],zero:[],mon:[]};
  for(const l of LG)g[BY[l.key].lv].push(l);
@@ -409,17 +429,18 @@ function renderJudge(){
  const zr=g.zero.filter(zRed);
  const buy=LG.filter(l=>l.group==='buy'&&l.stake_now&&l.fwds&&l.fwds.roi!=null);
  const np=buy.filter(l=>l.fwds.roi>=100).length;
- let h=`<div class="ctl"><span class="seg" role="group" aria-label="並べ方">${[['status','状態別'],['logic','ロジック順']].map(([k,t])=>`<button type="button" data-o="${k}" aria-pressed="${state.order===k}">${t}</button>`).join('')}</span></div>`;
+ let h=`<div class="ctl"><span class="seg" role="group" aria-label="並べ方">${[['logic','ロジック順'],['status','状態別']].map(([k,t])=>`<button type="button" data-o="${k}" aria-pressed="${state.order===k}">${t}</button>`).join('')}</span>${logic?`<button type="button" class="rst" id="rst"${savedOrd()?'':' hidden'}>初期の順に戻す</button>`:''}</div>`;
  h+='<div class="tiles">'+['red','amber','green','wait'].map(k=>`<a href="#judge" class="tile ${g[k].length?k:'none'}" data-jump="${k}"><span class="l">${IC[k]}${LVNAME[k]}</span><b>${g[k].length}</b></a>`).join('')+'</div>';
  h+=`<div class="pm"><span>購入中 ${buy.length}本の条件確定後</span><span class="pos">▲ プラス<b>${np}</b>本</span><span class="neg">▼ マイナス<b>${buy.length-np}</b>本</span></div>`;
  if(zr.length)h+=`<a class="zal" href="#judge" data-jump="zero">${IC.red}<span><b>0円・計測だけ</b>のうち ${zr.map(l=>esc(l.name)+'（'+esc(BY[l.key].rs.find(x=>x.lv==='red').t.replace(/（.*$/,''))+'）').join('、')}</span><i aria-hidden="true">›</i></a>`;
  if(logic){
+  const O=fullOrd(),byOrd=(a,b)=>O.indexOf(a.key)-O.indexOf(b.key);
   /* 購入中（額が0円より大きい。計測中のものも含む）→ 0円・計測だけ → モニタ。どれも近いロジック順 */
   const now=LG.filter(l=>l.group==='buy'&&l.stake_now).sort(byOrd),zero=g.zero.slice().sort(byOrd),mon=g.mon.slice().sort(byOrd);
   const ids={};for(const k of ['red','amber','green','wait']){const f=now.find(l=>BY[l.key].lv===k);if(f)ids[f.key]='j-'+k}
-  h+=`<div class="sec buy" id="j-buy"><h2>購入中<span class="c">${now.length}本</span></h2><p>今お金を賭けているロジック。近いものを続けて並べています。状態は各カードのバッジ</p></div><div class="cards">${now.map(l=>card(l,ids[l.key])).join('')}</div>`;
-  if(zero.length)h+=`<div class="sec zero" id="j-zero"><h2>${IC.zero}${LVNAME.zero}<span class="c">${zero.length}本</span></h2><p>${LVLEAD.zero}</p></div><div class="cards">${zero.map(l=>card(l)).join('')}</div>`;
-  h+=`<details class="more"><summary>モニタ（購入しない）${mon.length}本</summary><div class="cards">${mon.map(l=>card(l)).join('')}</div></details>`;
+  h+=`<div class="sec buy" id="j-buy"><h2>購入中<span class="c">${now.length}本</span></h2><p>今お金を賭けているロジック。右上の三本線をつかんで動かすと並べ替えられます（この端末に保存）</p></div><div class="cards">${now.map(l=>card(l,ids[l.key],1)).join('')}</div>`;
+  if(zero.length)h+=`<div class="sec zero" id="j-zero"><h2>${IC.zero}${LVNAME.zero}<span class="c">${zero.length}本</span></h2><p>${LVLEAD.zero}</p></div><div class="cards">${zero.map(l=>card(l,'',1)).join('')}</div>`;
+  h+=`<details class="more"><summary>モニタ（購入しない）${mon.length}本</summary><div class="cards">${mon.map(l=>card(l,'',1)).join('')}</div></details>`;
  }else{
   for(const k of ['red','amber','green','wait','zero']){
    if(!g[k].length)continue;
@@ -430,6 +451,79 @@ function renderJudge(){
  h+=`<p class="foot">数字は条件確定後（各ロジックの条件を決めた後の日だけ）。円は今の額で換算、0円のロジックは1点100円。見直しラインは固定の値で、作り直すのはロジックや条件を変えたときだけ。カードを押すと詳細が開きます。</p>`;
  return h;
 }
+
+/* ---------- ロジック順の並べ替え ----------
+ 指は右上の三本線、マウスはカードのどこでもつかめる。動かせるのは同じ節（購入中／0円・計測だけ／モニタ）の中だけ。
+ つかんだカードは DOM の中で動かさず、まわりのカードを前後に入れ替える（動かすと iOS で指の追跡が切れるため） */
+let dg=null,dropT=-1e9;
+const scr=()=>document.body.classList.contains('pv')?$('#shell'):document.scrollingElement;
+const cardsOf=b=>[...b.children].filter(c=>c.dataset.k);
+function commitOrd(box){
+ const ks=cardsOf(box).map(c=>c.dataset.k),q=ks.slice(),old=fullOrd();
+ saveOrd(old.map(k=>ks.includes(k)?q.shift():k));
+ /* 数の帯の飛び先（その状態の最初のカード）を付け直す */
+ if(cardsOf(box).some(c=>c.id)){const seen={};for(const c of cardsOf(box)){c.removeAttribute('id');const lv=BY[c.dataset.k].lv;if(!seen[lv]){seen[lv]=1;c.id='j-'+lv}}}
+ const b=$('#rst');if(b)b.hidden=false;
+}
+/* el を box の中の i 番目へ（el 自身は動かさず、まわりを動かす） */
+function moveTo(box,el,i){
+ const a=cardsOf(box),j=a.indexOf(el);if(i===j||i<0||i>=a.length)return false;
+ const mv=i>j?a.slice(j+1,i+1):a.slice(i,j),pos=mv.map(c=>[c.offsetLeft,c.offsetTop]);
+ if(i>j)for(const c of mv)box.insertBefore(c,el);else{const ref=el.nextSibling;for(const c of mv)box.insertBefore(c,ref)}
+ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)mv.forEach((c,n)=>c.animate([{transform:`translate(${pos[n][0]-c.offsetLeft}px,${pos[n][1]-c.offsetTop}px)`},{transform:'none'}],{duration:160,easing:'ease-out'}));
+ return true;
+}
+function dragStart(){
+ const d=dg,r=d.el.getBoundingClientRect();d.on=true;d.gx=d.x0-r.left;d.gy=d.y0-r.top;d.org=cardsOf(d.box);
+ d.el.classList.add('drag');document.documentElement.classList.add('dragging');getSelection().removeAllRanges();
+ d.raf=requestAnimationFrame(dragTick);
+}
+function dragPlace(){
+ const d=dg,b=d.box,br=b.getBoundingClientRect(),px=d.x-br.left+b.offsetLeft,py=d.y-br.top+b.offsetTop,a=cardsOf(b),j=a.indexOf(d.el);
+ if(getComputedStyle(b).gridTemplateColumns.split(' ').length<2){
+  /* 1列：つかんだカードの上端・下端が、隣のカードの真ん中を越えたら入れ替える */
+  const tp=py-d.gy,bt=tp+d.el.offsetHeight;
+  let i=j;while(i+1<a.length&&bt>a[i+1].offsetTop+a[i+1].offsetHeight/2)i++;
+  if(i===j)while(i>0&&tp<a[i-1].offsetTop+a[i-1].offsetHeight/2)i--;
+  moveTo(b,d.el,i);
+ }else{
+  const t=a.find(c=>px>=c.offsetLeft&&px<=c.offsetLeft+c.offsetWidth&&py>=c.offsetTop&&py<=c.offsetTop+c.offsetHeight);
+  if(t!==d.last){d.last=null;if(t&&t!==d.el){d.last=t;moveTo(b,d.el,a.indexOf(t))}}
+ }
+ const r=b.getBoundingClientRect();
+ d.el.style.transform=`translate(${d.x-d.gx-(r.left+d.el.offsetLeft-b.offsetLeft)}px,${d.y-d.gy-(r.top+d.el.offsetTop-b.offsetTop)}px)`;
+}
+function dragTick(){
+ const d=dg;if(!d||!d.on)return;
+ /* 画面の上下の端に寄せると、節の範囲の中で自動で送る（つかんだ所より上なら上へ、下なら下へだけ） */
+ const s=scr(),v=s===document.scrollingElement?{top:0,bottom:innerHeight}:s.getBoundingClientRect(),br=d.box.getBoundingClientRect(),up=v.top+130-d.y,dn=d.y-(v.bottom-130);
+ if(up>0&&d.y<d.y0&&br.top<v.top+110)s.scrollTop-=Math.min(16,2+up/6);
+ else if(dn>0&&d.y>d.y0&&br.bottom>v.bottom-80)s.scrollTop+=Math.min(16,2+dn/6);
+ dragPlace();d.raf=requestAnimationFrame(dragTick);
+}
+function dragEnd(ok){
+ const d=dg;if(!d)return;dg=null;if(!d.on)return;
+ cancelAnimationFrame(d.raf);dropT=performance.now();
+ d.el.classList.remove('drag');d.el.style.transform='';document.documentElement.classList.remove('dragging');
+ const now=cardsOf(d.box);
+ if(!ok)d.org.forEach(c=>d.box.append(c));
+ else if(d.box.isConnected&&now.some((c,i)=>c!==d.org[i]))commitOrd(d.box);
+}
+document.addEventListener('pointerdown',e=>{
+ if(dg||!D||!e.isPrimary||e.button!==0||state.view!=='judge'||state.order!=='logic')return;
+ const g=e.target.closest('.grip'),el=e.target.closest('#shell .card[data-k]');
+ if(!el||(!g&&e.pointerType!=='mouse'))return;
+ dg={id:e.pointerId,el,box:el.parentElement,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,on:false,last:null};
+});
+addEventListener('pointermove',e=>{
+ if(!dg||e.pointerId!==dg.id)return;
+ if(e.pointerType==='mouse'&&!(e.buttons&1)){dragEnd(true);return}
+ dg.x=e.clientX;dg.y=e.clientY;
+ if(!dg.on&&Math.hypot(dg.x-dg.x0,dg.y-dg.y0)>5)dragStart();
+});
+addEventListener('pointerup',e=>{if(dg&&e.pointerId===dg.id){if(dg.on){dg.x=e.clientX;dg.y=e.clientY;dragPlace()}dragEnd(true)}});
+addEventListener('pointercancel',e=>{if(dg&&e.pointerId===dg.id)dragEnd(false)});
+addEventListener('storage',e=>{if(e.key===CORD&&D&&!dg&&!state.sheet&&state.view==='judge')render()});
 
 /* ---------- 収支 ---------- */
 function stakeOf(l){if(!(l.group==='buy'||l.key==='maru_fuku'))return 0;return state.basis==='now'?(l.stake_now||0):100}
@@ -613,8 +707,9 @@ function drawFunnel(svg,l){
 }
 
 /* ---------- 画面の切り替え ---------- */
-function start(){try{if(localStorage.getItem('kb-judge-order')==='logic')state.order='logic'}catch(e){}LG=D.logics;BY={};for(const l of LG)BY[l.key]=verdict(l);render()}
+function start(){try{if(localStorage.getItem('kb-judge-order2')==='status')state.order='status'}catch(e){}LG=D.logics;BY={};for(const l of LG)BY[l.key]=verdict(l);render()}
 function render(){
+ dragEnd(false);
  if(!D){showLogin();return}
  const sh=$('#shell');
  if(state.view==='money'){sh.innerHTML=topbar('収支')+'<main id="view"></main>'+tabbar();const r=renderMoney();$('#view').innerHTML=r.h;r.after()}
@@ -623,7 +718,8 @@ function render(){
  for(const b of sh.querySelectorAll('[data-v]'))b.onclick=()=>{location.hash=b.dataset.v};
  for(const b of sh.querySelectorAll('[data-g]'))b.onclick=()=>{state.gran=b.dataset.g;state.sel=null;render()};
  for(const b of sh.querySelectorAll('[data-b]'))b.onclick=()=>{state.basis=b.dataset.b;render()};
- for(const b of sh.querySelectorAll('[data-o]'))b.onclick=()=>{state.order=b.dataset.o==='logic'?'logic':'status';try{localStorage.setItem('kb-judge-order',state.order)}catch(e){}render()};
+ for(const b of sh.querySelectorAll('[data-o]'))b.onclick=()=>{state.order=b.dataset.o==='logic'?'logic':'status';try{localStorage.setItem('kb-judge-order2',state.order)}catch(e){}render()};
+ if($('#rst'))$('#rst').onclick=()=>{if(confirm('並べ替えた順を消して、初期の順に戻しますか？')){saveOrd(null);render()}};
  for(const b of sh.querySelectorAll('[data-step]'))b.onclick=()=>{const A=aggregate().order,i=A.indexOf(state.sel)+(+b.dataset.step);if(A[i]){state.sel=A[i];render()}};
  for(const a of sh.querySelectorAll('[data-jump]'))a.onclick=e=>{e.preventDefault();const t=$('#j-'+a.dataset.jump);t&&t.scrollIntoView({block:'start'})};
  const svg=$('#m-svg');if(svg)svg.addEventListener('click',e=>{const t=e.target.closest('[data-p]');if(t){state.sel=t.dataset.p;render()}});
@@ -634,8 +730,11 @@ function show(){
  closeSheet();render();
  if(document.body.classList.contains('pv'))$('#shell').scrollTop=0;else scrollTo(0,0);
 }
-document.addEventListener('click',e=>{const t=e.target.closest('[data-k]');if(!t||!D||!t.closest('#shell'))return;openSheet(t.dataset.k)});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-k]');if(!t||!D||!t.closest('#shell')||e.target.closest('.grip')||performance.now()-dropT<250)return;openSheet(t.dataset.k)});
 document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&dg){dragEnd(false);return}
+ const gp=e.target.closest&&e.target.closest('.grip');
+ if(gp){const s={ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1}[e.key];if(s&&!dg){e.preventDefault();const c=gp.closest('.card'),b=c.parentElement;if(moveTo(b,c,cardsOf(b).indexOf(c)+s)){commitOrd(b);c.scrollIntoView({block:'nearest'})}}return}
  if(e.key==='Escape'&&state.sheet){closeSheet();return}
  const t=e.target.closest&&e.target.closest('.card[data-k]');if(t&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openSheet(t.dataset.k)}});
 addEventListener('hashchange',show);
