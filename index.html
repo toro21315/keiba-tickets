@@ -407,7 +407,7 @@ function tabbar(){return `<nav class="tb" aria-label="画面の切り替え"><bu
 /* ロジック順（成績に関係なく、近いロジックを続けて並べる。ここに無い新しいロジックは各節の最後） */
 const JORD=['s_fuku','s_wide','tev95_tan','tev95_fuku','tev95b_tan','tev95b_fuku','chuana','favmark2','markpair2_u','markpair2_w','topidx',
  'vk_umaren','vk_fuku','n1','n1_wide','r1r2',
- 'devk_fuku','devks_u','devks_w','devkt_u','devkt_w','devrk_u','devrk_w','devka_u','devka_w','devt_fuku','devts_u','devts_w','devtt_u','devtt_w','devtr_u','devtr_w','devta_u','devta_w','tev','tev_bw','chuana_old','maru_tan','maru_fuku','s_wide_old','favana_wide','t3ax_wide','t3ax_umaren','c10_umaren','c10_wide','wide','umaren','favmark','markpair_u','markpair_w'];
+ 'devk_fuku','devks_u','devks_w','devkt_u','devkt_w','devrk_u','devrk_w','devka_u','devka_w','devt_fuku','devts_u','devts_w','devtt_u','devtt_w','devtr_u','devtr_w','devta_u','devta_w','tev','tev_bw','chuana_07','chuana_old','maru_tan','maru_fuku','s_wide_old','favana_wide','t3ax_wide','t3ax_umaren','c10_umaren','c10_wide','wide','umaren','favmark','markpair_u','markpair_w'];
 const jrank=k=>{const i=JORD.indexOf(k);return i<0?1e6:i};
 /* 自分で並べ替えた順（この端末に覚える）。保存の後に増えたロジックは、初期の順で1つ前にあるロジックの後ろに入る */
 const CORD='kb-judge-cards';let ordMem=null;
