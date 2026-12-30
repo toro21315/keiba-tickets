@@ -124,6 +124,19 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 details.more summary::before{content:"›";display:inline-block;width:1em;font-size:18px;transition:transform .15s}
 details.more[open] summary::before{transform:rotate(90deg)}
 details.more .cards{padding:0}
+/* 判断：新モデルの推奨買い目（券種ごとと合算の表） */
+.nml{display:flex;align-items:center;gap:8px;margin:12px 16px 0;padding:9px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:13.5px;line-height:1.45}
+.nml span{flex:1}.nml i{font-style:normal;color:var(--sub);font-size:18px}
+.nmt{margin:0 16px;border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
+.nmr{display:grid;grid-template-columns:minmax(0,1fr) 82px 82px;gap:6px;align-items:center;width:100%;padding:8px 12px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-align:left}
+button.nmr{cursor:pointer;min-height:52px}
+.nmr.hd{border-top:0;padding:8px 12px 7px;font-size:12px;line-height:1.35;color:var(--sub)}
+.nmr.all{background:var(--panel2)}
+.nmr>span{display:block}.nmr>span+span{text-align:right;white-space:nowrap}
+.nmr b{display:block;font-size:15px;line-height:1.35}
+.nmr>span+span b{font:700 17px/1.25 var(--num)}
+.nmr .ar{font-size:11px;margin-right:2px;vertical-align:1px}
+.nmr small{display:block;font-size:12px;line-height:1.35;color:var(--sub)}
 .foot{padding:20px 18px 8px;font-size:12.5px;color:var(--sub)}
 
 /* 収支 */
@@ -366,6 +379,7 @@ const pill=lv=>`<span class="pill ${lv}">${IC[lv]}${LVNAME[lv]}</span>`;
 
 /* ---------- 共通の部品 ---------- */
 function amtText(l){
+ if(l.amt)return l.amt;
  if(l.group==='mon')return l.stake_now?`${l.stake_now}円/${l.unit}（参考）`:'買わない';
  if(!l.stake_now)return '0円・計測だけ';
  return `${l.stake_now.toLocaleString()}円/${l.unit}${l.key.startsWith('tev95b')?'（上乗せ）':''}`;
@@ -405,9 +419,9 @@ function tabbar(){return `<nav class="tb" aria-label="画面の切り替え"><bu
 
 /* ---------- 判断 ---------- */
 /* ロジック順（成績に関係なく、近いロジックを続けて並べる。ここに無い新しいロジックは各節の最後） */
-const JORD=['s_fuku','s_wide','tev95_tan','tev95_fuku','tev95b_tan','tev95b_fuku','chuana','favmark2','markpair2_u','markpair2_w','topidx',
+const JORD=['s_fuku','s_wide','tev95_tan','tev95_fuku','tev95b_tan','tev95b_fuku','chuana','favmark2','markpair2_u','markpair2_w','topidx','nm_tan','nm_uma','nm_wide',
  'vk_umaren','vk_fuku','n1','n1_wide','r1r2',
- 'nmev_u','nmev_w','devk_fuku','devks_u','devks_w','devkt_u','devkt_w','devrk_u','devrk_w','devka_u','devka_w','devt_fuku','devts_u','devts_w','devtt_u','devtt_w','devtr_u','devtr_w','devta_u','devta_w','tev','tev_bw','chuana_07','chuana_old','maru_tan','maru_fuku','s_wide_old','favana_wide','t3ax_wide','t3ax_umaren','c10_umaren','c10_wide','wide','umaren','favmark','markpair_u','markpair_w'];
+ 'nmev_u','nmev_w','nm_all','nm_fuku','nm_san','devk_fuku','devks_u','devks_w','devkt_u','devkt_w','devrk_u','devrk_w','devka_u','devka_w','devt_fuku','devts_u','devts_w','devtt_u','devtt_w','devtr_u','devtr_w','devta_u','devta_w','tev','tev_bw','chuana_07','chuana_old','maru_tan','maru_fuku','s_wide_old','favana_wide','t3ax_wide','t3ax_umaren','c10_umaren','c10_wide','wide','umaren','favmark','markpair_u','markpair_w'];
 const jrank=k=>{const i=JORD.indexOf(k);return i<0?1e6:i};
 /* 自分で並べ替えた順（この端末に覚える）。保存の後に増えたロジックは、初期の順で1つ前にあるロジックの後ろに入る */
 const CORD='kb-judge-cards';let ordMem=null;
@@ -419,6 +433,22 @@ function fullOrd(){
  const out=[...new Set(sv)].filter(k=>def.includes(k));
  def.forEach((k,i)=>{if(!out.includes(k))out.splice(i?out.indexOf(def[i-1])+1:0,0,k)});
  return out;
+}
+/* 新モデルの推奨買い目：全券種の合算と券種ごと（どれも1点100円）。買わない券種も並べる。左＝購入を始める日から、右＝全部の日 */
+const NMK=['nm_all','nm_tan','nm_fuku','nm_uma','nm_wide','nm_san'];
+const NMS={nm_all:'5券種の合計',nm_fuku:'新旧複勝で購入',nm_san:'計測だけ'};
+const nmLogics=()=>NMK.map(k=>LG.find(l=>l.key===k)).filter(Boolean);
+function nmLink(){
+ const l=nmLogics()[0];if(!l)return '';
+ const on=l.fwds&&l.fwds.n,s=on?l.fwds:l.all;if(!s||!s.n)return '';
+ const d=dirOf(s.roi);
+ return `<a class="nml" href="#judge" data-jump="nm"><span><b>新モデルの推奨買い目</b><br>全券種 <b class="${d}">${AR[d]}${pct(s.roi)}</b>（${md(on?l.fwd:l.start)}〜・${s.n.toLocaleString()}点）</span><i aria-hidden="true">›</i></a>`;
+}
+function nmTable(){
+ const L=nmLogics();if(!L.length)return '';
+ const c=s=>{const d=s&&s.n?dirOf(s.roi):'';return `<span><b class="${d}">${s&&s.n?AR[d]+pct(s.roi):'—'}</b><small class="n">${s&&s.n?`的中${s.hits}/${s.n.toLocaleString()}`:'まだ無し'}</small></span>`};
+ return `<div class="sec nm" id="j-nm"><h2>新モデルの推奨買い目</h2><p>推奨された買い目を、すべて1点100円で数えた回収率。購入は${md(L[0].fwd)}から。点数が少ないうちは、的中1本で大きく動きます。行を押すと詳細が開きます</p></div>
+ <div class="nmt"><div class="nmr hd"><span>券種</span><span>${md(L[0].fwd)}〜</span><span>${md(L[0].start)}〜<br>全部の日</span></div>${L.map(l=>`<button type="button" class="nmr${l.key==='nm_all'?' all':''}" data-k="${esc(l.key)}"><span><b>${esc(l.name.replace(/^新モデル /,''))}</b><small>${esc(NMS[l.key]||(l.stake_now?`${l.stake_now.toLocaleString()}円で購入`:'0円・計測だけ'))}</small></span>${c(l.fwds)}${c(l.all)}</button>`).join('')}</div>`;
 }
 function renderJudge(){
  const g={red:[],amber:[],green:[],wait:[],zero:[],mon:[]};
@@ -433,16 +463,18 @@ function renderJudge(){
  h+='<div class="tiles">'+['red','amber','green','wait'].map(k=>`<a href="#judge" class="tile ${g[k].length?k:'none'}" data-jump="${k}"><span class="l">${IC[k]}${LVNAME[k]}</span><b>${g[k].length}</b></a>`).join('')+'</div>';
  h+=`<div class="pm"><span>購入中 ${buy.length}本の条件確定後</span><span class="pos">▲ プラス<b>${np}</b>本</span><span class="neg">▼ マイナス<b>${buy.length-np}</b>本</span></div>`;
  if(zr.length)h+=`<a class="zal" href="#judge" data-jump="zero">${IC.red}<span><b>0円・計測だけ</b>のうち ${zr.map(l=>esc(l.name)+'（'+esc(BY[l.key].rs.find(x=>x.lv==='red').t.replace(/（.*$/,''))+'）').join('、')}</span><i aria-hidden="true">›</i></a>`;
+ h+=nmLink();
  if(logic){
   const O=fullOrd(),byOrd=(a,b)=>O.indexOf(a.key)-O.indexOf(b.key);
   /* 購入中（額が0円より大きい。計測中のものも含む）→ 0円・計測だけ → モニタ。どれも近いロジック順 */
   const now=LG.filter(l=>l.group==='buy'&&l.stake_now).sort(byOrd),zero=g.zero.slice().sort(byOrd),mon=g.mon.slice().sort(byOrd);
   const ids={};for(const k of ['red','amber','green','wait']){const f=now.find(l=>BY[l.key].lv===k);if(f)ids[f.key]='j-'+k}
-  h+=`<div class="sec buy" id="j-buy"><h2>購入中<span class="c">${now.length}本</span></h2><p>今お金を賭けているロジック。右上の三本線をつかんで動かすと並べ替えられます（この端末に保存）</p></div><div class="cards">${now.map(l=>card(l,ids[l.key],1)).join('')}</div>`;
+  h+=`<div class="sec buy" id="j-buy"><h2>購入中<span class="c">${now.length}本</span></h2><p>今お金を賭けているロジック。右上の三本線をつかんで動かすと並べ替えられます（この端末に保存）</p></div><div class="cards">${now.map(l=>card(l,ids[l.key],1)).join('')}</div>`+nmTable();
   if(zero.length)h+=`<div class="sec zero" id="j-zero"><h2>${IC.zero}${LVNAME.zero}<span class="c">${zero.length}本</span></h2><p>${LVLEAD.zero}</p></div><div class="cards">${zero.map(l=>card(l,'',1)).join('')}</div>`;
   h+=`<details class="more"><summary>モニタ（購入しない）${mon.length}本</summary><div class="cards">${mon.map(l=>card(l,'',1)).join('')}</div></details>`;
  }else{
   for(const k of ['red','amber','green','wait','zero']){
+   if(k==='zero')h+=nmTable();
    if(!g[k].length)continue;
    h+=`<div class="sec ${k}" id="j-${k}"><h2>${IC[k]}${LVNAME[k]}<span class="c">${g[k].length}本</span></h2><p>${LVLEAD[k]}</p></div><div class="cards">${g[k].map(l=>card(l)).join('')}</div>`;
   }
@@ -676,7 +708,7 @@ function openSheet(key){
  let h=`<div class="sh"><div class="grab"></div><div class="r"><b>${esc(l.name)}</b>${pill(v.lv)}<button type="button" class="x" aria-label="閉じる">✕</button></div></div>`;
  h+=`<div class="sp"><div class="cs"><span class="tag">${esc(PRED[l.pred]||'')}</span><span>${esc(amtText(l))}</span><span>${esc(l.kind)}</span></div>${v.rs.length?`<ul class="rs">${v.rs.map(x=>`<li class="${x.lv}">${IC[x.lv]}<span>${esc(x.t)}</span></li>`).join('')}</ul>`:''}</div>`;
  h+=`<div class="two"><div class="${d}"><span>条件確定後（${md(l.fwd)}〜）</span><b class="roi ${d}">${AR[d]}${pct(f.roi)}</b><span>${(f.n||0).toLocaleString()}${esc(l.unit)}・的中 ${f.hits||0}<br>95%区間 ${f.ci?f.ci[0]+'〜'+f.ci[1]+'%':'—'}<br><b class="${sgn(pl)}">${yen(pl)}</b>（${l.stake_now?'今の額':'1点100円'}）</span></div>
- <div><span>全期間（${md(l.start)}〜）${l.key.startsWith('nmev')?'1/4より前は参考（予想を後から保存した4開催日）':'条件を選んだ期間を含む'}</span><b class="roi sub">${pct(a.roi)}</b><span>${(a.n||0).toLocaleString()}${esc(l.unit)}・的中 ${a.hits||0}<br>95%区間 ${a.ci?a.ci[0]+'〜'+a.ci[1]+'%':'—'}<br>${yen(a.pl)}（1点100円）</span></div></div>`;
+ <div><span>全期間（${md(l.start)}〜）${esc(l.all_note||(l.key.startsWith('nmev')?'1/4より前は参考（予想を後から保存した4開催日）':'条件を選んだ期間を含む'))}</span><b class="roi sub">${pct(a.roi)}</b><span>${(a.n||0).toLocaleString()}${esc(l.unit)}・的中 ${a.hits||0}<br>95%区間 ${a.ci?a.ci[0]+'〜'+a.ci[1]+'%':'—'}<br>${yen(a.pl)}（1点100円）</span></div></div>`;
  if(ln){h+=`<div class="box"><h2>回収率の道筋と見直しライン</h2><p class="ld">横＝条件確定後の点数、縦＝そこまでの累計回収率。<span style="color:var(--warn)">黄＝見直し</span>・<span style="color:var(--bad)">赤＝停止</span>・点＝4回のチェック</p><svg class="chart" id="sh-fun" height="230" role="img" aria-label="累計回収率の道筋と見直しライン"></svg></div>`;
  h+=`<div class="box"><h2>見直しライン</h2><p class="ld">H1 ${pct(ln.h1)}（${esc(KIND[ln.kind]||ln.src||'')}）・最終 ${ln.n_final.toLocaleString()}${esc(l.unit)}${ln.capped?'（1年の上限）':''}・分布は ${md(ln.win_from)}〜の ${ln.pool.races.toLocaleString()}レース・的中 ${ln.pool.hits}${ln.thin?'（材料が少ない）':''}</p>${cpTable(l,ln.cps)}<p class="small">H1 どおりの実力でも見直しに20%・停止に5%の確率でかかる。控除率どおり（${pct(ln.h0)}）なら停止に ${Math.round(ln.power_stop_h0*100)}%、損益分岐（100%）なら ${Math.round(ln.p_stop_at100*100)}%。</p></div>`}
  else h+=`<div class="box"><h2>見直しライン</h2><p class="ld">まだ決めていません。</p></div>`;
