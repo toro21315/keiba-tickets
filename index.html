@@ -407,7 +407,7 @@ function tabbar(){return `<nav class="tb" aria-label="画面の切り替え"><bu
 /* ロジック順（成績に関係なく、近いロジックを続けて並べる。ここに無い新しいロジックは各節の最後） */
 const JORD=['s_fuku','s_wide','tev95_tan','tev95_fuku','tev95b_tan','tev95b_fuku','chuana','favmark2','markpair2_u','markpair2_w','topidx',
  'vk_umaren','vk_fuku','n1','n1_wide','r1r2',
- 'devk_fuku','devks_u','devks_w','devkt_u','devkt_w','devrk_u','devrk_w','devka_u','devka_w','devt_fuku','devts_u','devts_w','devtt_u','devtt_w','devtr_u','devtr_w','devta_u','devta_w','tev','tev_bw','chuana_07','chuana_old','maru_tan','maru_fuku','s_wide_old','favana_wide','t3ax_wide','t3ax_umaren','c10_umaren','c10_wide','wide','umaren','favmark','markpair_u','markpair_w'];
+ 'nmev_u','nmev_w','devk_fuku','devks_u','devks_w','devkt_u','devkt_w','devrk_u','devrk_w','devka_u','devka_w','devt_fuku','devts_u','devts_w','devtt_u','devtt_w','devtr_u','devtr_w','devta_u','devta_w','tev','tev_bw','chuana_07','chuana_old','maru_tan','maru_fuku','s_wide_old','favana_wide','t3ax_wide','t3ax_umaren','c10_umaren','c10_wide','wide','umaren','favmark','markpair_u','markpair_w'];
 const jrank=k=>{const i=JORD.indexOf(k);return i<0?1e6:i};
 /* 自分で並べ替えた順（この端末に覚える）。保存の後に増えたロジックは、初期の順で1つ前にあるロジックの後ろに入る */
 const CORD='kb-judge-cards';let ordMem=null;
@@ -676,7 +676,7 @@ function openSheet(key){
  let h=`<div class="sh"><div class="grab"></div><div class="r"><b>${esc(l.name)}</b>${pill(v.lv)}<button type="button" class="x" aria-label="閉じる">✕</button></div></div>`;
  h+=`<div class="sp"><div class="cs"><span class="tag">${esc(PRED[l.pred]||'')}</span><span>${esc(amtText(l))}</span><span>${esc(l.kind)}</span></div>${v.rs.length?`<ul class="rs">${v.rs.map(x=>`<li class="${x.lv}">${IC[x.lv]}<span>${esc(x.t)}</span></li>`).join('')}</ul>`:''}</div>`;
  h+=`<div class="two"><div class="${d}"><span>条件確定後（${md(l.fwd)}〜）</span><b class="roi ${d}">${AR[d]}${pct(f.roi)}</b><span>${(f.n||0).toLocaleString()}${esc(l.unit)}・的中 ${f.hits||0}<br>95%区間 ${f.ci?f.ci[0]+'〜'+f.ci[1]+'%':'—'}<br><b class="${sgn(pl)}">${yen(pl)}</b>（${l.stake_now?'今の額':'1点100円'}）</span></div>
- <div><span>全期間（${md(l.start)}〜）条件を選んだ期間を含む</span><b class="roi sub">${pct(a.roi)}</b><span>${(a.n||0).toLocaleString()}${esc(l.unit)}・的中 ${a.hits||0}<br>95%区間 ${a.ci?a.ci[0]+'〜'+a.ci[1]+'%':'—'}<br>${yen(a.pl)}（1点100円）</span></div></div>`;
+ <div><span>全期間（${md(l.start)}〜）${l.key.startsWith('nmev')?'1/4より前は参考（予想を後から保存した4開催日）':'条件を選んだ期間を含む'}</span><b class="roi sub">${pct(a.roi)}</b><span>${(a.n||0).toLocaleString()}${esc(l.unit)}・的中 ${a.hits||0}<br>95%区間 ${a.ci?a.ci[0]+'〜'+a.ci[1]+'%':'—'}<br>${yen(a.pl)}（1点100円）</span></div></div>`;
  if(ln){h+=`<div class="box"><h2>回収率の道筋と見直しライン</h2><p class="ld">横＝条件確定後の点数、縦＝そこまでの累計回収率。<span style="color:var(--warn)">黄＝見直し</span>・<span style="color:var(--bad)">赤＝停止</span>・点＝4回のチェック</p><svg class="chart" id="sh-fun" height="230" role="img" aria-label="累計回収率の道筋と見直しライン"></svg></div>`;
  h+=`<div class="box"><h2>見直しライン</h2><p class="ld">H1 ${pct(ln.h1)}（${esc(KIND[ln.kind]||ln.src||'')}）・最終 ${ln.n_final.toLocaleString()}${esc(l.unit)}${ln.capped?'（1年の上限）':''}・分布は ${md(ln.win_from)}〜の ${ln.pool.races.toLocaleString()}レース・的中 ${ln.pool.hits}${ln.thin?'（材料が少ない）':''}</p>${cpTable(l,ln.cps)}<p class="small">H1 どおりの実力でも見直しに20%・停止に5%の確率でかかる。控除率どおり（${pct(ln.h0)}）なら停止に ${Math.round(ln.power_stop_h0*100)}%、損益分岐（100%）なら ${Math.round(ln.p_stop_at100*100)}%。</p></div>`}
  else h+=`<div class="box"><h2>見直しライン</h2><p class="ld">まだ決めていません。</p></div>`;
